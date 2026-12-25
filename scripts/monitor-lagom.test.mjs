@@ -222,3 +222,13 @@ test("ZoroCloud's legacy 4837 catalog uses each card's carrier evidence", () => 
     assert.equal(product.route, lines.join(" / ") || null, slug);
   }
 });
+
+test("a positive Lagom stock count passes publication without an order link", () => {
+  const { products, summary } = runMonitor(card({ name: "Counted plan", stock: "3 可用" }));
+  const [plan] = products;
+  assert.equal(summary.available, 1);
+  assert.equal(plan.status, "available");
+  assert.equal(plan.stockCount, 3);
+  assert.equal(plan.evidenceLevel.value, "stock-count");
+  assert.equal(plan.orderUrl, null);
+});
