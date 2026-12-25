@@ -581,9 +581,9 @@ function readerPathSlug(sourcePageUrl, index) {
   return `${path || "page"}-${index + 1}`;
 }
 
-function statusFromSnapshotStock(stockLabel, text) {
-  if (/Sold Out|Out of Stock|已售罄|售罄|缺货|无货/i.test(`${stockLabel} ${text}`)) return "unavailable";
-  if (/Limited Stock|Plenty in Stock|In Stock|库存充足|库存不足|有货/i.test(`${stockLabel} ${text}`)) return "available";
+function statusFromSnapshotStock(stockLabel) {
+  if (/Sold Out|Out of Stock|已售罄|售罄|缺货|无货/i.test(stockLabel)) return "unavailable";
+  if (/Limited Stock|Plenty in Stock|In Stock|库存充足|库存不足|有货/i.test(stockLabel)) return "available";
   return "unknown";
 }
 
@@ -619,7 +619,7 @@ function parseAaitrReaderSnapshot(source, fetchResult, sourcePageUrl, attempt) {
     const hardware = cleanText([features.CPU, features["内存"] ?? features.RAM, features["硬盘"] ?? features.Disk].filter(Boolean).join(" / "));
     const bandwidth = cleanText([features["带宽"] ?? features.Bandwidth, features["流量"] ?? features.Traffic, features["转发"] ?? features["Port Forwarding"]].filter(Boolean).join(" / "));
     const route = features.IP ?? features.T ?? source.routeHint ?? null;
-    const status = statusFromSnapshotStock(block.stockLabel, bodyText);
+    const status = statusFromSnapshotStock(block.stockLabel);
     const statusLabel = status === "available" ? `快照: ${block.stockLabel}` : status === "unavailable" ? `快照: ${block.stockLabel}` : "快照: 未知";
     const price = extractAaitrPrice(bodyText);
 

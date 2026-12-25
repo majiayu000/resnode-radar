@@ -287,3 +287,30 @@ test("WHMCS structured refund terms distinguish unavailable refunds, site credit
       restricted ? [{ value: "refund-limited", label: "退款限制", severity: "medium" }] : [], name);
   }
 });
+
+test("Reader stock comes from the plan heading, not stock language about add-ons", () => {
+  const readerUrl = `https://r.jina.ai/${sourceUrl}`;
+  const { products } = runMonitor({
+    [sourceUrl]: { body: "No product cards" },
+    [readerUrl]: { body: [
+      "Markdown Content:",
+      "Plan A Plenty in Stock",
+      "Optional additional IPs are sold out for now.",
+      "Plan B Sold Out",
+      "Additional IPs are in stock for existing customers."
+    ].join("\n") }
+  }, { readerSnapshot: { enabled: true, urls: [sourceUrl] } });
+
+  for (const [name, stockLabel, status] of [
+    ["Plan A", "Plenty in Stock", "available"],
+    ["Plan B", "Sold Out", "unavailable"]
+  ]) {
+    const record = products.find((entry) => entry.name === name);
+    assert.ok(record, name);
+    assert.equal(record.raw.stockLabel, stockLabel, name);
+    assert.equal(record.statusLabel, `快照: ${stockLabel}`, name);
+    assert.equal(record.status, status, name);
+    assert.equal(record.stockCount, null, name);
+  }
+  assert.equal(products.length, 2);
+});
