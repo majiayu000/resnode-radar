@@ -14,7 +14,11 @@ if (!payload.generatedAt || Number.isNaN(Date.parse(payload.generatedAt))) fail(
 if (!Array.isArray(payload.products)) fail("products must be an array");
 if (!payload.products?.length) fail("products must not be empty");
 
-for (const product of payload.products ?? []) {
+// The dashboard reads these counters directly from the published snapshot.
+const expectedSummary = { total: 0, ...Object.fromEntries([...validStatuses].map((status) => [status, 0])) };
+for (const product of Array.isArray(payload.products) ? payload.products : []) {
+  expectedSummary.total++;
+  if (validStatuses.has(product.status)) expectedSummary[product.status]++;
   for (const field of ["id", "sourceId", "provider", "category", "adapter", "sourceUrl", "fetchedAt", "status", "statusLabel", "evidence"]) {
     if (product[field] === undefined || product[field] === null || product[field] === "") fail(`product ${product.id ?? "<unknown>"} missing ${field}`);
   }
@@ -33,6 +37,14 @@ for (const product of payload.products ?? []) {
   }
   if (product.status !== "available" && product.status !== "unavailable" && !product.error && !product.evidence) {
     fail(`non-available product ${product.id} must include evidence or error`);
+  }
+}
+
+if (!payload.summary || typeof payload.summary !== "object" || Array.isArray(payload.summary)) {
+  fail("summary must be an object");
+} else {
+  for (const [field, expected] of Object.entries(expectedSummary)) {
+    if (payload.summary[field] !== expected) fail(`summary.${field} must be ${expected} to match product records`);
   }
 }
 
