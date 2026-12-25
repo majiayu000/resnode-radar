@@ -86,7 +86,7 @@ function evidenceLevel(product) {
   if (product.status === "blocked" || /blocked|被阻断|403|429|official direct fetch blocked/i.test(evidence)) {
     return { value: "blocked", label: "直连受阻", className: "is-blocked", rank: 5 };
   }
-  if (product.orderUrl || /order link found|order=yes|official page|product card parsed from official page|立即订购|product-wrap order link/i.test(evidence)) {
+  if (product.status === "available" && product.orderUrl) {
     return { value: "official-order", label: "官方订购入口", className: "is-official", rank: 2 };
   }
   return { value: "unverified", label: "证据待核验", className: "is-unknown", rank: 6 };

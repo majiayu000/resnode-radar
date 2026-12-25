@@ -232,3 +232,17 @@ test("a positive Lagom stock count passes publication without an order link", ()
   assert.equal(plan.evidenceLevel.value, "stock-count");
   assert.equal(plan.orderUrl, null);
 });
+
+test("a priced catalog card alone is not evidence of an official order entry", () => {
+  const { products } = runMonitor([
+    card({ name: "Catalog only" }),
+    card({ name: "Checkout linked", href: "/cart.php?a=add&amp;pid=7" })
+  ].join(""));
+  const catalog = products.find((row) => row.name === "Catalog only");
+  const checkout = products.find((row) => row.name === "Checkout linked");
+  assert.equal(catalog.status, "unknown");
+  assert.equal(catalog.orderUrl, null);
+  assert.match(catalog.evidence, /official page; stock=not stated; order=no/);
+  assert.equal(catalog.evidenceLevel.value, "unverified");
+  assert.equal(checkout.evidenceLevel.value, "official-order");
+});
