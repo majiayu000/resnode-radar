@@ -44,3 +44,18 @@ test("publication validator reconciles summary with product rows", async (t) => 
     });
   }
 });
+
+test("available rows without an order link need a positive integer stock count", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-stock-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  for (const stockCount of [null, undefined, 0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1, "3", true]) {
+    const row = { ...product, orderUrl: null, stockCount };
+    const payload = { schemaVersion: 1, generatedAt: row.fetchedAt, sourceCount: 1, products: [row], summary: { ...summary, total: 1, blocked: 0 } };
+    writeFileSync(join(dir, "data/products.json"), JSON.stringify(payload));
+    const result = spawnSync(process.execPath, [validator], { cwd: dir, encoding: "utf8" });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, `stockCount=${JSON.stringify(stockCount)}`);
+    assert.match(result.stderr, /orderUrl or a positive integer stockCount/);
+  }
+});

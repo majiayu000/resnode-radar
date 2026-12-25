@@ -23,7 +23,9 @@ for (const product of Array.isArray(payload.products) ? payload.products : []) {
     if (product[field] === undefined || product[field] === null || product[field] === "") fail(`product ${product.id ?? "<unknown>"} missing ${field}`);
   }
   if (!validStatuses.has(product.status)) fail(`product ${product.id} has invalid status ${product.status}`);
-  if (product.status === "available" && !product.orderUrl) fail(`available product ${product.id} must include orderUrl`);
+  if (product.status === "available" && !product.orderUrl && !(Number.isSafeInteger(product.stockCount) && product.stockCount > 0)) {
+    fail(`available product ${product.id} must include orderUrl or a positive integer stockCount`);
+  }
   if (!product.evidenceLevel || typeof product.evidenceLevel !== "object") fail(`product ${product.id} missing evidenceLevel`);
   if (product.evidenceLevel && !validEvidenceLevels.has(product.evidenceLevel.value)) {
     fail(`product ${product.id} has invalid evidenceLevel ${product.evidenceLevel.value}`);
