@@ -183,5 +183,7 @@ export function normalizeProduct(product, index) {
 }
 
 export function priceBandFor(product) {
-  return priceBands.find((band) => band.test(Number(product.priceValue)))?.value ?? "unknown";
+  const raw = product.priceValue;
+  const price = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+  return priceBands.find((band) => band.test(price))?.value ?? "unknown";
 }
