@@ -195,3 +195,30 @@ for (const [format, specs] of [
     assert.equal(product.raw.features["帶寬"], "100Mbps");
   });
 }
+
+test("ZoroCloud's legacy 4837 catalog uses each card's carrier evidence", () => {
+  const sources = JSON.parse(readFileSync(new URL("../monitor/sources.json", import.meta.url), "utf8"));
+  const source = sources.find(({ id }) => id === "zoro-us-4837-isp");
+  assert.ok(source);
+  // The checked-in UK-9929 cards report these three routes despite the old catalog slug.
+  const routes = ["电信：回程 9929｜英国", "联通：双程 9929｜英国", "移动：回程 9929｜英国"];
+  const cases = [
+    ["uk-9929-plus", routes, "英国"],
+    ["alternate", ["电信：直连|日本", "联通：直连|日本"], "日本"],
+    ["conflict", ["电信：直连｜英国", "联通：直连｜日本"], null],
+    ["partial", ["电信：直连｜英国", "联通：直连"], null],
+    ["without-carriers", [], null]
+  ];
+  const html = cases.map(([slug, lines]) =>
+    card({ name: slug.toUpperCase(), className: "package", href: `/store/isp-4837/${slug}` })
+      .replace("</ul>", lines.map((line) => `<li>${line}</li>`).join("") + "</ul>")
+  ).join("");
+  const { products } = runMonitor(html, { ...source, finalUrl: source.url });
+  assert.equal(products.length, cases.length);
+  for (const [slug, lines, region] of cases) {
+    const product = products.find(({ id }) => id === `${source.id}:store:${slug}`);
+    assert.ok(product, slug);
+    assert.equal(product.region, region, slug);
+    assert.equal(product.route, lines.join(" / ") || null, slug);
+  }
+});

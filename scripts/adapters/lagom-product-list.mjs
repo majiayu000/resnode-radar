@@ -44,6 +44,21 @@ function lagomFeatureMap(card, lines, cleanText) {
   return out;
 }
 
+function locationAndRoute(source, features, lines) {
+  if (source.carrierRouteFields) {
+    const carriers = source.carrierRouteFields.filter((field) => features[field]);
+    // Only publish a region when every reported carrier names the same place.
+    // Keep their original route descriptions even when the locations disagree.
+    const locations = carriers.map((field) => features[field].match(/^[^|｜]+[|｜]([^|｜]+)$/)?.[1].trim());
+    return {
+      region: locations.length && locations.every((place) => place && place === locations[0]) ? locations[0] : null,
+      route: carriers.map((field) => `${field}：${features[field]}`).join(" / ") || null
+    };
+  }
+  const routeLine = lines.find((line) => /测试\s*IP|NTT|GTT|Cogent|HKC|TM|Tier-1|家宽|ISP/i.test(line));
+  return { region: source.regionHint ?? null, route: source.routeHint ?? routeLine ?? null };
+}
+
 function stockState(text) {
   const match = text.match(stockPattern);
   if (!match) return { status: null, label: "", count: null };
@@ -117,7 +132,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
       features["流量"] ?? features["Monthly Transfer"],
       features.IP
     ].filter(Boolean).join(" / "));
-    const routeLine = lines.find((line) => /测试\s*IP|NTT|GTT|Cogent|HKC|TM|Tier-1|家宽|ISP/i.test(line));
+    const { region, route } = locationAndRoute(source, features, lines);
     const noteLines = lines
       .filter((line) => line !== name && line !== price && line !== period)
       .filter((line) => !/立即购买|立即订购|在线订购|可用|起价/i.test(line))
@@ -134,8 +149,8 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
       finalUrl: fetchResult.finalUrl ?? source.url,
       fetchedAt: generatedAt,
       httpStatus: fetchResult.statusCode ?? null,
-      region: source.regionHint ?? null,
-      route: source.routeHint ?? routeLine ?? null,
+      region,
+      route,
       name,
       note: source.note ?? cleanText(noteLines.join(" / ")),
       hardware,
