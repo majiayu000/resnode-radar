@@ -47,6 +47,12 @@ function installPage(t) {
       node.value = value;
       handlers.get(node).change({ target: node });
     },
+    submitFrom(selector) {
+      const form = document.querySelector(selector).closest("form");
+      const event = new Event("submit", { cancelable: true });
+      handlers.get(form)?.submit?.(event);
+      return event.defaultPrevented;
+    },
     tick(delay) { intervals.get(delay)(); },
     finishAnimations() {
       const callbacks = [...frames.values()];
@@ -126,6 +132,13 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
   }
   await settle("success");
   await t.test("success recovers product rows and summaries", assertSuccess);
+  await t.test("submitting inventory filters keeps the search on the current page", () => {
+    page.change("[data-filter-provider]", payload.products[0].provider);
+    assert.equal(page.submitFrom("[data-search]"), true, "a native GET would reload and clear the filters");
+    assert.equal(page.document.querySelector("[data-filter-provider]").value, payload.products[0].provider);
+    assert.equal(page.text("[data-result-count]"), "显示 1 / 1 条");
+    page.click("[data-filter-reset]");
+  });
   await t.test("rendered mobile inventory and its controls have no aria-hidden ancestor", () => {
     const cards = page.document.querySelector("[data-mobile-products]");
     for (const selector of ["h3", "input[data-select]", "a.link"]) {

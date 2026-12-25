@@ -579,6 +579,9 @@ function bindControls() {
     });
   });
 
+  // These filters are applied in memory. Enter in the search box must not
+  // submit a GET and restart the page with its default inventory state.
+  document.querySelector("[data-filter-form]")?.addEventListener("submit", (event) => event.preventDefault());
   bindFilterControl("[data-search]", "search");
   bindFilterControl("[data-filter-region]", "region");
   bindFilterControl("[data-filter-provider]", "provider");
