@@ -314,3 +314,20 @@ test("Reader stock comes from the plan heading, not stock language about add-ons
   }
   assert.equal(products.length, 2);
 });
+
+test("WHMCS exposes monthly traffic allowances in the public bandwidth field", () => {
+  const cases = [
+    ["Capped", [["月流量", "3000GB"]], "300Mbps / 月流量 3000GB / 1 IPv4"],
+    ["Unlimited", [["月流量", "不限"]], "300Mbps / 月流量 不限 / 1 IPv4"],
+    ["Standard", [["流量", "1TB"]], "300Mbps / 1TB / 1 IPv4"],
+    ["Missing", [], "300Mbps / 1 IPv4"]
+  ];
+  const body = '<div id="products">' + cases.map(([name, traffic], index) => {
+    const features = [["带宽", "300Mbps"], ...traffic, ["IP", "1 IPv4"]];
+    return `<div class="card"><h4>${name}</h4><ul>${features.map(([key, value]) =>
+      `<li>${key} <b>${value}</b></li>`).join("")}</ul><a href="/cart.php?a=add&pid=${index + 1}">Order</a></div>`;
+  }).join("") + "</div>";
+  const { products } = runMonitor({ [sourceUrl]: { body } }, { adapter: "whmcs_group" });
+  assert.deepEqual(Object.fromEntries(products.map((p) => [p.name, p.bandwidth])),
+    Object.fromEntries(cases.map(([name, , bandwidth]) => [name, bandwidth])));
+});
