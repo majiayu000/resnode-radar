@@ -258,8 +258,7 @@
     "adapter": "lagom_product_list",
     "url": "https://my.zorocloud.com/store/isp-4837",
     "cardSelector": ".package",
-    "regionHint": "美国",
-    "routeHint": "4837 原生双 ISP"
+    "carrierRouteFields": ["电信", "联通", "移动"]
   },
   {
     "id": "zoro-us-bgp-isp",
