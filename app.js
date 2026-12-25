@@ -4,6 +4,7 @@ import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands,
 import { filterBaseProducts, visibleProducts } from "./filter.js";
 
 let dataLoadError = "";
+let latestLoad = 0;
 // GitHub delays the */30 schedule: from 2026-10-28 to 2026-11-24, 100 scheduled
 // monitor runs were 3.3-11.8 h apart (median 6.6 h). 18 h stays quiet for a
 // normal delayed run and flags a snapshot once a run has clearly been missed.
@@ -656,6 +657,7 @@ function bindControls() {
 }
 
 async function loadMonitorData() {
+  const load = ++latestLoad;
   refreshClock();
   dataLoadError = "";
   if (!state.payload) {
@@ -666,7 +668,9 @@ async function loadMonitorData() {
   try {
     const response = await fetch(`data/products.json?t=${Date.now()}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    state.payload = await response.json();
+    const payload = await response.json();
+    if (load !== latestLoad) return;
+    state.payload = payload;
     state.products = Array.isArray(state.payload.products) ? state.payload.products.map(normalizeProduct) : [];
     state.selected.clear();
     hydrateFilterOptions();
@@ -675,6 +679,7 @@ async function loadMonitorData() {
     renderSummary();
     renderTable(true);
   } catch (error) {
+    if (load !== latestLoad) return;
     dataLoadError = `本站监控数据加载失败：${error.message}。当前库存未知。`;
     state.payload = null;
     state.products = [];

@@ -227,5 +227,43 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     }
     page.click("[data-filter-reset]");
   });
+  await t.test("a superseded response body cannot overwrite the latest snapshot", async () => {
+    page.click("[data-refresh]");
+    const older = requests.shift();
+    let finishBody;
+    older.resolve({ ok: true, json: () => new Promise((resolve) => { finishBody = resolve; }) });
+    await new Promise(setImmediate); // Headers arrived, but the old JSON is still pending.
+
+    page.click("[data-refresh]");
+    const products = [{ ...payload.products[0], name: "Latest snapshot" }];
+    await settle("success", { ...payload, generatedAt: new Date(now).toISOString(), products });
+    finishBody(payload);
+    await new Promise(setImmediate);
+    for (const view of ["[data-products]", "[data-mobile-products]"]) {
+      assert.match(page.text(view), /Latest snapshot/);
+      assert.doesNotMatch(page.text(view), /Synthetic product/);
+    }
+  });
+
+  await t.test("an older network failure cannot clear a newer successful refresh", async () => {
+    page.click("[data-refresh]");
+    const older = requests.shift();
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, generatedAt: new Date(now).toISOString() });
+    older.reject(new TypeError("superseded request failed"));
+    await new Promise(setImmediate);
+    assertSuccess();
+  });
+
+  await t.test("an older success cannot clear the latest refresh error", async () => {
+    page.click("[data-refresh]");
+    const older = requests.shift();
+    page.click("[data-refresh]");
+    await settle("http");
+    older.resolve(new Response(JSON.stringify(payload)));
+    await new Promise(setImmediate);
+    assertUnavailable(page);
+    assert.match(page.text("[data-products]"), /HTTP 503/);
+  });
   assert.equal(requests.length, 0);
 });
