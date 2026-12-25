@@ -31,12 +31,12 @@ function lagomFeatureMap(card, lines, cleanText) {
   const out = {};
   const candidates = [...card.querySelectorAll(".package-features li, .product-features li, li")].map((li) => cleanText(li.text));
   for (const line of [...candidates, ...lines]) {
-    const direct = line.match(/^(CPU|内存|硬盘|带宽|流量|IP|系统|Bandwidth|RAM|Storage|Monthly Transfer)\s*[:：]?\s*(.+)$/i);
+    const direct = line.match(/^(CPU|内存|內存|硬盘|硬盤|带宽|帶寬|流量|IP|系统|Bandwidth|RAM|Storage|Monthly Transfer)\s*[:：]?\s*(.+)$/i);
     if (direct) {
       out[cleanText(direct[1])] ??= cleanText(direct[2]);
       continue;
     }
-    const reverse = line.match(/^(.+?)\s+(CPU|内存|硬盘|带宽|流量|IP|RAM|Storage|Bandwidth)$/i);
+    const reverse = line.match(/^(.+?)\s+(CPU|内存|內存|硬盘|硬盤|带宽|帶寬|流量|IP|RAM|Storage|Bandwidth)$/i);
     if (reverse) out[cleanText(reverse[2])] ??= cleanText(reverse[1]);
     const kv = line.match(/^([^:：]{1,14})[:：]\s*(.+)$/);
     if (kv) out[cleanText(kv[1])] ??= cleanText(kv[2]);
@@ -106,8 +106,17 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
     const stock = stockState(text);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
-    const hardware = cleanText([features.CPU, features["内存"] ?? features.RAM, features["硬盘"] ?? features.Storage, features["配置"]].filter(Boolean).join(" / "));
-    const bandwidth = cleanText([features["带宽"] ?? features.Bandwidth, features["流量"] ?? features["Monthly Transfer"], features.IP].filter(Boolean).join(" / "));
+    const hardware = cleanText([
+      features.CPU,
+      features["内存"] ?? features.RAM ?? features["內存"],
+      features["硬盘"] ?? features.Storage ?? features["硬盤"],
+      features["配置"]
+    ].filter(Boolean).join(" / "));
+    const bandwidth = cleanText([
+      features["带宽"] ?? features.Bandwidth ?? features["帶寬"],
+      features["流量"] ?? features["Monthly Transfer"],
+      features.IP
+    ].filter(Boolean).join(" / "));
     const routeLine = lines.find((line) => /测试\s*IP|NTT|GTT|Cogent|HKC|TM|Tier-1|家宽|ISP/i.test(line));
     const noteLines = lines
       .filter((line) => line !== name && line !== price && line !== period)
