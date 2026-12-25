@@ -331,3 +331,29 @@ test("WHMCS exposes monthly traffic allowances in the public bandwidth field", (
   assert.deepEqual(Object.fromEntries(products.map((p) => [p.name, p.bandwidth])),
     Object.fromEntries(cases.map(([name, , bandwidth]) => [name, bandwidth])));
 });
+
+test("WHMCS resolves checkout links from the final document after a directory redirect", () => {
+  const catalogUrl = "https://www.lisahost.com/legacy/catalog";
+  const finalUrl = "https://www.lisahost.com/billing/store/";
+  const checkout = (href, name) => `<div class="card"><h4>${name}</h4><a href="${href}">Order</a></div>`;
+  const body = '<div id="products">' + [
+    checkout("cart.php?a=add&amp;pid=41", "Relative"),
+    checkout("/cart.php?a=add&amp;pid=42", "Root-relative")
+  ].join("") + "</div>";
+  const { products, calls } = runMonitor({
+    [catalogUrl]: { status: 302, location: finalUrl },
+    [finalUrl]: { body }
+  }, { url: catalogUrl, adapter: "whmcs_group" });
+
+  assert.deepEqual(calls.map((call) => call.url), [catalogUrl, finalUrl]);
+  for (const row of products) {
+    assert.equal(row.sourceUrl, catalogUrl);
+    assert.equal(row.finalUrl, finalUrl);
+    assert.equal(row.status, "available");
+  }
+  const links = Object.fromEntries(products.map((row) => [row.name, row.orderUrl]));
+  assert.deepEqual(links, {
+    Relative: "https://www.lisahost.com/billing/store/cart.php?a=add&pid=41",
+    "Root-relative": "https://www.lisahost.com/cart.php?a=add&pid=42"
+  });
+});
