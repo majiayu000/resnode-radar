@@ -220,6 +220,20 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     const rowBadges = [...page.document.querySelectorAll("[data-products] .chip-evidence")].map((node) => node.textContent.trim());
     assert.deepEqual(rowBadges.sort(), ["官方订购入口", "抓取失败", "精确库存 3", "第三方快照"].sort());
   });
+  await t.test("catalog-only evidence stays unverified when a snapshot lacks stored badges", async () => {
+    const products = [
+      { ...payload.products[0], id: "catalog", status: "unknown", stockCount: null, orderUrl: null,
+        evidence: "Fixture Lagom product card parsed from official page; stock=not stated; order=no" },
+      { ...payload.products[0], id: "linked", stockCount: null }
+    ];
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products, summary: { ...payload.summary, total: 2, unknown: 1 } });
+    assert.equal(page.text("[data-evidence-summary]"), "精确库存 0 条 · 官方订购入口 1 条 · 第三方快照 0 条 · 待核验 1 条");
+    for (const view of ["[data-products]", "[data-mobile-products]"]) {
+      const labels = [...page.document.querySelectorAll(`${view} .chip-evidence`)].map((node) => node.textContent.trim());
+      assert.deepEqual(labels.sort(), ["官方订购入口", "证据待核验"].sort());
+    }
+  });
   await t.test("inventory actions link to the destination named on desktop and mobile", async () => {
     const sourceUrl = "https://example.invalid/source";
     const orderUrl = "https://example.invalid/order";
