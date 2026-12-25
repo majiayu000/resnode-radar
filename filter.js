@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { text, normalizeSearch } from "./util.js";
-import { priceBandFor, orderabilityRank, stableCompare } from "./product.js";
+import { numericPriceValue, priceBandFor, orderabilityRank, stableCompare } from "./product.js";
 
 export function filterBaseProducts() {
   return state.activeCategory === "all"
@@ -23,6 +23,12 @@ export function filteredProducts() {
   return filterBaseProducts().filter(matchesFilters);
 }
 
+function comparePrice(a, b) {
+  const left = numericPriceValue(a) ?? Infinity;
+  const right = numericPriceValue(b) ?? Infinity;
+  return left === right ? 0 : left - right;
+}
+
 export function visibleProducts() {
   const list = filteredProducts();
   return [...list].sort((a, b) => {
@@ -30,7 +36,7 @@ export function visibleProducts() {
       return text(a.region, "").localeCompare(text(b.region, ""), "zh-CN") || stableCompare(a, b);
     }
     if (state.activeSort === "price") {
-      return (a.priceValue ?? 999999) - (b.priceValue ?? 999999) || orderabilityRank(a) - orderabilityRank(b) || stableCompare(a, b);
+      return comparePrice(a, b) || orderabilityRank(a) - orderabilityRank(b) || stableCompare(a, b);
     }
     if (state.activeSort === "stock") {
       return orderabilityRank(a) - orderabilityRank(b) || (b.stockCount ?? -1) - (a.stockCount ?? -1) || stableCompare(a, b);
@@ -41,7 +47,7 @@ export function visibleProducts() {
     return (
       Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) ||
       orderabilityRank(a) - orderabilityRank(b) ||
-      (a.priceValue ?? 999999) - (b.priceValue ?? 999999) ||
+      comparePrice(a, b) ||
       stableCompare(a, b)
     );
   });

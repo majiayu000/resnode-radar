@@ -285,6 +285,23 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     }
     page.click("[data-filter-reset]");
   });
+  await t.test("price ordering puts unpriced rows after every known price", async () => {
+    const products = [
+      ["Blank", ""], ["Whitespace", "  "], ["Missing", null], ["Unparseable", "TBD"],
+      ["High", 1_000_000], ["Paid", "5"], ["Free", 0]
+    ].map(([name, priceValue]) => ({ ...payload.products[0], id: name, name, priceValue }));
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, summary: { ...payload.summary, total: 7, available: 7 }, products });
+
+    for (const sort of ["price", "recommend"]) {
+      page.change("[data-sort]", sort);
+      for (const selector of ["[data-products] .prov-sub", "[data-mobile-products] h3"]) {
+        const names = [...page.document.querySelectorAll(selector)].map((node) => node.textContent.trim());
+        assert.deepEqual(names.slice(0, 3), ["Free", "Paid", "High"], `${sort}: ${selector}`);
+        assert.deepEqual(names.slice(3).sort(), ["Blank", "Missing", "Unparseable", "Whitespace"]);
+      }
+    }
+  });
   await t.test("a superseded response body cannot overwrite the latest snapshot", async () => {
     page.click("[data-refresh]");
     const older = requests.shift();
