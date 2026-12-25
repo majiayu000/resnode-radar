@@ -259,3 +259,31 @@ for (const strategy of ["official", "reader"]) {
     });
   }
 }
+
+test("WHMCS structured refund terms distinguish unavailable refunds, site credit, and unconditional refunds", () => {
+  const cases = [
+    { name: "Trial", policy: "无", restricted: true },
+    { name: "Special", policy: "特殊产品，无", restricted: true },
+    { name: "Credit", policy: "特殊产品，仅退网站余额", restricted: true },
+    { name: "Unconditional", policy: "48小时不满意，无条件", restricted: false },
+    { name: "Unspecified", policy: "", restricted: false },
+    { name: "Unrelated feature", policy: "", unrelated: "无", restricted: false },
+    { name: "Existing prose", policy: "", note: "No refunds", restricted: true }
+  ];
+  const body = '<div id="products">' + cases.map(({ name, policy, unrelated, note }, index) =>
+    `<div class="card"><h4>${name}</h4><p>${note ?? ""}</p><ul>
+      ${policy ? `<li>退款 <b>${policy}</b></li>` : ""}
+      ${unrelated ? `<li>优惠 <b>${unrelated}</b></li>` : ""}
+    </ul><a href="/cart.php?a=add&pid=${index + 1}">Order</a></div>`
+  ).join("") + "</div>";
+  const { products, calls } = runMonitor({ [sourceUrl]: { body } }, { adapter: "whmcs_group" });
+  assert.deepEqual(calls.map((call) => call.url), [sourceUrl]);
+  assert.equal(products.length, cases.length);
+  for (const { name, policy, restricted } of cases) {
+    const product = products.find((entry) => entry.name === name);
+    assert.ok(product, name);
+    assert.equal(product.raw.features["退款"] ?? "", policy, name);
+    assert.deepEqual(product.riskTags.filter((tag) => tag.value === "refund-limited"),
+      restricted ? [{ value: "refund-limited", label: "退款限制", severity: "medium" }] : [], name);
+  }
+});

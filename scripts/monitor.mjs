@@ -122,7 +122,13 @@ function riskTags(product) {
   if (missingFields.length > 0) addRiskTag(tags, "incomplete-fields", "字段不完整", "medium");
   if (/NAT|共享|shared/i.test(evidence)) addRiskTag(tags, "nat-shared", "NAT/共享", "medium");
   if (/实名|实名认证|KYC|需要认证/i.test(evidence)) addRiskTag(tags, "identity-required", "需要实名", "high");
-  if (/无退款|不退款|no refund|non[-\s]?refundable/i.test(evidence)) addRiskTag(tags, "refund-limited", "退款限制", "medium");
+  // LisaHost stores refund terms in a separate WHMCS feature. Match the whole
+  // value so “48小时不满意，无条件” is not mistaken for “无”.
+  const refundPolicy = cleanText(product.raw?.features?.["退款"]);
+  const restrictedRefund = /^(?:特殊产品\s*[,，]\s*)?(?:无|仅退网站余额)$/.test(refundPolicy);
+  if (restrictedRefund || /无退款|不退款|no refund|non[-\s]?refundable/i.test(evidence)) {
+    addRiskTag(tags, "refund-limited", "退款限制", "medium");
+  }
   if (/预售|pre[-\s]?order|support confirmation|客服确认|人工确认/i.test(evidence)) {
     addRiskTag(tags, "manual-confirm", "需客服确认", "medium");
   }
