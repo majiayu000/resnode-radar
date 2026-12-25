@@ -42,6 +42,11 @@ function installPage(t) {
     document,
     text: (selector) => document.querySelector(selector).textContent.trim(),
     click(selector) { const node = document.querySelector(selector); handlers.get(node).click({ target: node }); },
+    change(selector, value) {
+      const node = document.querySelector(selector);
+      node.value = value;
+      handlers.get(node).change({ target: node });
+    },
     tick(delay) { intervals.get(delay)(); },
     finishAnimations() {
       const callbacks = [...frames.values()];
@@ -193,6 +198,34 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(page.text("[data-trust-freshness]"), "已发布快照");
     const rowBadges = [...page.document.querySelectorAll("[data-products] .chip-evidence")].map((node) => node.textContent.trim());
     assert.deepEqual(rowBadges.sort(), ["官方订购入口", "抓取失败", "精确库存 3", "第三方快照"].sort());
+  });
+  await t.test("price filter options and rows distinguish unpriced products from free ones", async () => {
+    const products = [
+      ["Unpriced plan", null], ["Blank plan", ""], ["Omitted plan", undefined],
+      ["Free plan", 0], ["Five plan", "5"], ["Ten plan", 10]
+    ].map(([name, priceValue]) => ({ ...payload.products[0], id: name, name, priceValue }));
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, summary: { ...payload.summary, total: 6, available: 6 }, products });
+
+    const selector = "[data-filter-price]";
+    for (const select of page.document.querySelectorAll(selector)) {
+      assert.equal(select.querySelector('[value="under-5"]').textContent, "≤ 5 (2)");
+      assert.equal(select.querySelector('[value="unknown"]').textContent, "未标价 (3)");
+      assert.equal(select.querySelector('[value="5-10"]').textContent, "5-10 (1)");
+    }
+    for (const [band, names] of [
+      ["under-5", ["Five plan", "Free plan"]],
+      ["unknown", ["Blank plan", "Omitted plan", "Unpriced plan"]],
+      ["5-10", ["Ten plan"]]
+    ]) {
+      page.change(selector, band);
+      assert.equal(page.text("[data-result-count]"), `显示 ${names.length} / 6 条`);
+      for (const view of ["[data-products]", "[data-mobile-products]"]) {
+        const rendered = products.filter(({ name }) => page.text(view).includes(name)).map(({ name }) => name);
+        assert.deepEqual(rendered.sort(), names);
+      }
+    }
+    page.click("[data-filter-reset]");
   });
   assert.equal(requests.length, 0);
 });
