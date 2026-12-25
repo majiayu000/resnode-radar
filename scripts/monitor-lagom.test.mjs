@@ -176,3 +176,22 @@ test("missing cards and unpriced cards retain visible parser errors", () => {
     assert.equal(summary.error, 1);
   }
 });
+
+// The checked-in YINNET cards carry these Traditional Chinese labels in
+// raw.features. Check the same public fields that the inventory table uses.
+for (const [format, specs] of [
+  ["label first", ["內存：1GB", "硬盤：10GB", "帶寬：100Mbps"]],
+  ["value first", ["1GB 內存", "10GB 硬盤", "100Mbps 帶寬"]]
+]) {
+  test(`Lagom preserves Traditional Chinese hardware and bandwidth (${format})`, () => {
+    const html = card({ name: "Synthetic plan", href: "/store/offline/basic" })
+      .replace("</ul>", [...specs, "流量：1000GB", "IP：1 IPv4"].map((line) => `<li>${line}</li>`).join("") + "</ul>");
+    const { products } = runMonitor(html);
+    assert.equal(products.length, 1);
+    const [product] = products;
+    assert.deepEqual([product.hardware, product.bandwidth], ["1核 / 1GB / 10GB", "100Mbps / 1000GB / 1 IPv4"]);
+    assert.equal(product.raw.features["內存"], "1GB");
+    assert.equal(product.raw.features["硬盤"], "10GB");
+    assert.equal(product.raw.features["帶寬"], "100Mbps");
+  });
+}
