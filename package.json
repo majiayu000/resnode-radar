@@ -24,6 +24,6 @@
     "serve": "python3 -m http.server 4173"
   },
   "dependencies": {
-    "node-html-parser": "7.0.1"
+    "node-html-parser": "9.0.23"
   }
 }
