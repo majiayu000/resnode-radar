@@ -207,6 +207,29 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     const rowBadges = [...page.document.querySelectorAll("[data-products] .chip-evidence")].map((node) => node.textContent.trim());
     assert.deepEqual(rowBadges.sort(), ["官方订购入口", "抓取失败", "精确库存 3", "第三方快照"].sort());
   });
+  await t.test("inventory actions link to the destination named on desktop and mobile", async () => {
+    const sourceUrl = "https://example.invalid/source";
+    const orderUrl = "https://example.invalid/order";
+    const finalUrl = "https://example.invalid/final";
+    const cases = [
+      { status: "available", orderUrl, sourceUrl, label: "直达购买", href: orderUrl },
+      ...["unavailable", "unknown", "blocked", "error"].map((status) => ({
+        status, orderUrl, sourceUrl, label: "查看源", href: sourceUrl
+      })),
+      { status: "available", sourceUrl, label: "查看源", href: sourceUrl },
+      { status: "unknown", orderUrl, finalUrl, label: "查看源", href: finalUrl }
+    ];
+    for (const { label, href, ...fields } of cases) {
+      const product = { id: "synthetic", provider: "Synthetic", name: "Test plan", ...fields };
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, products: [product] });
+      for (const view of ["[data-products]", "[data-mobile-products]"]) {
+        const link = page.document.querySelector(`${view} a.link`);
+        assert.equal(link.textContent.trim(), label);
+        assert.equal(link.getAttribute("href"), href, `${view} ${fields.status} ${label}`);
+      }
+    }
+  });
   await t.test("price filter options and rows distinguish unpriced products from free ones", async () => {
     const products = [
       ["Unpriced plan", null], ["Blank plan", ""], ["Omitted plan", undefined],

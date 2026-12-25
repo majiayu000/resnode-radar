@@ -51,8 +51,11 @@ function renderRiskTags(product) {
     .join("");
 }
 
-function productHref(product) {
-  return safeUrl(product.orderUrl || product.sourceUrl || product.finalUrl);
+function productAction(product) {
+  if (product.status === "available" && product.orderUrl) {
+    return { href: safeUrl(product.orderUrl), text: "直达购买", soft: false };
+  }
+  return { href: safeUrl(product.sourceUrl || product.finalUrl), text: "查看源", soft: true };
 }
 
 function hasDisplayValue(value) {
@@ -123,16 +126,14 @@ function renderTable(animate = false) {
       .map((product) => {
         const checked = state.selected.has(product._stableKey) ? "checked" : "";
         const isOpen = state.expanded.has(product._stableKey);
-        const isActionable = product.status === "available" && product.orderUrl;
-        const href = productHref(product);
-        const actionText = isActionable ? "直达购买" : "查看源";
+        const action = productAction(product);
         const ipType = product._ipType;
         const main = `
           <tr data-key="${escapeHtml(product._stableKey)}" class="${isOpen ? "is-open" : ""}">
             <td class="cell-check"><span class="cell-compare-bar"></span><input data-select="${escapeHtml(product._stableKey)}" type="checkbox" ${checked} aria-label="选择 ${escapeHtml(text(product.provider))} ${escapeHtml(text(product.name))} 对比" /></td>
             <td class="cell-rec">${product.recommended ? '<span class="rec">推荐</span>' : '<span class="dash">—</span>'}</td>
             <td class="cell-product">
-              <a class="prov" href="${escapeHtml(href)}" target="_blank" rel="nofollow sponsored noopener">${escapeHtml(text(product.provider))}</a>
+              <a class="prov" href="${escapeHtml(action.href)}" target="_blank" rel="nofollow sponsored noopener">${escapeHtml(text(product.provider))}</a>
               <span class="prov-sub">${escapeHtml(text(product.name))}</span>
             </td>
             <td>${escapeHtml(text(product.region))}</td>
@@ -146,7 +147,7 @@ function renderTable(animate = false) {
               ${renderEvidenceBadge(product)}
               ${renderRiskTags(product)}
             </td>
-            <td><a class="link ${isActionable ? "" : "is-soft"}" href="${escapeHtml(href)}" target="_blank" rel="nofollow sponsored noopener">${actionText}</a></td>
+            <td><a class="link ${action.soft ? "is-soft" : ""}" href="${escapeHtml(action.href)}" target="_blank" rel="nofollow sponsored noopener">${action.text}</a></td>
           </tr>
         `;
         return isOpen ? main + detailRowHtml(product) : main;
@@ -195,9 +196,7 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
   container.innerHTML = list
     .map((product) => {
       const checked = state.selected.has(product._stableKey) ? "checked" : "";
-      const isActionable = product.status === "available" && product.orderUrl;
-      const href = productHref(product);
-      const actionText = isActionable ? "直达购买" : "查看源";
+      const action = productAction(product);
       return `
         <article class="mobile-product-card">
           <div class="mobile-card-head">
@@ -220,7 +219,7 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
             <div><dt>证据</dt><dd>${renderEvidenceBadge(product)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
           </dl>
-          <a class="link ${isActionable ? "" : "is-soft"}" href="${escapeHtml(href)}" target="_blank" rel="nofollow sponsored noopener">${actionText}</a>
+          <a class="link ${action.soft ? "is-soft" : ""}" href="${escapeHtml(action.href)}" target="_blank" rel="nofollow sponsored noopener">${action.text}</a>
         </article>
       `;
     })
