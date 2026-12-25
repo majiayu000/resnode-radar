@@ -126,6 +126,14 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
   }
   await settle("success");
   await t.test("success recovers product rows and summaries", assertSuccess);
+  await t.test("rendered mobile inventory and its controls have no aria-hidden ancestor", () => {
+    const cards = page.document.querySelector("[data-mobile-products]");
+    for (const selector of ["h3", "input[data-select]", "a.link"]) {
+      const element = cards.querySelector(selector);
+      assert.ok(element, `expected a rendered ${selector}`);
+      assert.ok(!element.closest('[aria-hidden="true"]'), `${selector} is inside an aria-hidden subtree`);
+    }
+  });
   page.click("[data-refresh]");
   await t.test("pending refresh retains the previous summary", () => assert.equal(page.text("[data-stat-total]"), "1"));
   await settle("http");
