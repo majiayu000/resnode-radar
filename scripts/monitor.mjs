@@ -334,7 +334,7 @@ function parseWhmcsGroup(source, fetchResult) {
     const priceCore = cleanText(card.querySelector(".price-cls")?.text);
     const period = cleanText(card.querySelector(".text-small.text-muted")?.text);
     const order = card.querySelector('a[href*="cart.php?a=add"]');
-    const orderUrl = absoluteUrl(source.url, order?.getAttribute("href"));
+    const orderUrl = absoluteUrl(fetchResult.finalUrl || source.url, order?.getAttribute("href"));
     const pid = orderUrl ? new URL(orderUrl).searchParams.get("pid") : String(index + 1);
     const features = featureMap(card);
     const hardware = cleanText([features.CPU, features["内存"], features["硬盘"]].filter(Boolean).join(" / "));
