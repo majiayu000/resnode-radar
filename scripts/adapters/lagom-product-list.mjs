@@ -19,11 +19,19 @@ function extractPrice(card, text, cleanText) {
   return match ? cleanText(match[0]) : null;
 }
 
-function extractPeriod(card, lines, cleanText) {
+// In unstructured cards the cycle can follow the amount inline or occupy the
+// next line. A monthly transfer allowance is not a price's billing period.
+const standaloneCycle = /^(?:\/\s*)?(每[月季年]|(?:半年|[月季年])(?:[缴繳付])?|monthly|quarterly|semi[- ]?annually|annually|yearly)$/i;
+
+function extractPeriod(card, lines, price, cleanText) {
   const fromNode = cleanText(card.querySelector(".price-cycle, .cycle, .billing-cycle")?.text);
   if (fromNode) return fromNode;
-  const priceIndex = lines.findIndex((line) => pricePattern.test(line));
-  if (priceIndex >= 0 && /每月|月缴|Monthly|月/i.test(lines[priceIndex + 1] ?? "")) return lines[priceIndex + 1];
+  for (const [index, line] of lines.entries()) {
+    const amount = line.match(pricePattern);
+    if (!amount || cleanText(amount[0]) !== price) continue;
+    const suffix = line.slice(amount.index + amount[0].length).trim();
+    return (suffix || lines[index + 1] || "").match(standaloneCycle)?.[1] ?? "";
+  }
   return "";
 }
 
@@ -111,7 +119,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
     const price = extractPrice(card, text, cleanText);
     if (!name || !price || /购买建议|精选|ZoroCare/i.test(name)) return;
 
-    const period = extractPeriod(card, lines, cleanText);
+    const period = extractPeriod(card, lines, price, cleanText);
     const features = lagomFeatureMap(card, lines, cleanText);
     const orderUrl = orderLink(card, fetchResult.finalUrl ?? source.url, absoluteUrl, cleanText);
     const stock = stockState(text);
