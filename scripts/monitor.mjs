@@ -97,6 +97,8 @@ function addRiskTag(tags, value, label, severity = "medium") {
   if (!tags.some((tag) => tag.value === value)) tags.push({ value, label, severity });
 }
 
+const manualConfirmationPattern = /预售|pre[-\s]?order|support confirmation|客服确认|人工确认/i;
+
 function riskTags(product) {
   const tags = [];
   const evidence = productEvidenceText(product);
@@ -131,7 +133,7 @@ function riskTags(product) {
   if (restrictedRefund || /无退款|不退款|no refund|non[-\s]?refundable/i.test(evidence)) {
     addRiskTag(tags, "refund-limited", "退款限制", "medium");
   }
-  if (/预售|pre[-\s]?order|support confirmation|客服确认|人工确认/i.test(evidence)) {
+  if (manualConfirmationPattern.test(evidence)) {
     addRiskTag(tags, "manual-confirm", "需客服确认", "medium");
   }
 
@@ -881,7 +883,7 @@ async function monitorSource(source) {
     if (source.adapter === "vircs_inertia_product") return parseVircs(source, fetchResult);
     if (source.adapter === "whmcs_group") return parseWhmcsGroup(source, fetchResult);
     if (source.adapter === "zlidc_product_wrap") {
-      return parseZlidcProductWrap(source, fetchResult, generatedAt, { absoluteUrl, cleanText, parsePriceValue });
+      return parseZlidcProductWrap(source, fetchResult, generatedAt, { absoluteUrl, cleanText, parsePriceValue, manualConfirmationPattern });
     }
     if (source.adapter === "lagom_product_list") {
       return parseLagomProductList(source, fetchResult, generatedAt, { absoluteUrl, cleanText, nodeLines, parsePriceValue });

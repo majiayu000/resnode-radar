@@ -12,7 +12,7 @@ function zlidcFeatureMap(card, cleanText) {
 }
 
 export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers) {
-  const { absoluteUrl, cleanText, parsePriceValue } = helpers;
+  const { absoluteUrl, cleanText, parsePriceValue, manualConfirmationPattern } = helpers;
   const root = parse(fetchResult.html);
   const cards = root.querySelectorAll(".product-wrap-box");
   if (cards.length === 0) throw new Error("ZLIDC product-wrap cards not found");
@@ -28,6 +28,9 @@ export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers)
     const bandwidth = features.Bandwidth ?? null;
     const route = features["IP Address ISP"] ?? source.routeHint ?? null;
 
+    // A catalog-wide preorder caveat is not evidence about this individual plan.
+    const confirmationLine = card.structuredText.split("\n").map(cleanText).find((line) => manualConfirmationPattern.test(line));
+
     return {
       id: `${source.id}-pid-${pid}`,
       sourceId: source.id,
@@ -41,7 +44,7 @@ export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers)
       region: source.regionHint ?? null,
       route,
       name,
-      note: "ZLIDC SEO/ISP product page; stock may require support confirmation for pre-order products",
+      note: confirmationLine ?? "ZLIDC SEO/ISP product page",
       hardware,
       bandwidth,
       price,

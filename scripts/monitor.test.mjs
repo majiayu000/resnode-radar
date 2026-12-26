@@ -394,3 +394,35 @@ test("Reader stock headings carry the matching catalog source, never a checkout 
   assert.equal(products[0].evidenceLevel.value, "snapshot");
   assert.ok(products[0].riskTags.some(({ value }) => value === "stock-unstated"));
 });
+
+test("ZLIDC support warnings require evidence from the individual product card", () => {
+  const catalog = "https://example.invalid/catalog";
+  const card = (name, pid, detail = "", button = "Order") => `<div class="product-wrap-box">
+    <h3 class="product-wrap-title">${name}</h3><p class="product-wrap-price">$29 USD Monthly</p>
+    ${detail ? `<p>${detail}</p>` : ""}
+    ${pid ? `<a href="/cart.php?a=add&amp;pid=${pid}">${button}</a>` : ""}
+  </div>`;
+  const body = "<aside>Contact support for pre-order products</aside>" + [
+    card("Standard", 41),
+    card("Catalog only", null),
+    card("Pre-order plan", 42),
+    card("Special", 43, "This plan needs support confirmation."),
+    card("Reserved", 44, "", "预售")
+  ].join("");
+  const { products } = runMonitor({ [catalog]: { body } }, {
+    id: "zlidc-offline", url: catalog, adapter: "zlidc_product_wrap", provider: "ZLIDC"
+  }, { validate: true });
+  const rows = new Map(products.map((row) => [row.name, row]));
+  const warnings = Object.fromEntries(products.map((row) => [
+    row.name, row.riskTags.some((tag) => tag.value === "manual-confirm")
+  ]));
+  assert.deepEqual(warnings, {
+    Standard: false, "Catalog only": false, "Pre-order plan": true, Special: true, Reserved: true
+  });
+  assert.equal(rows.get("Special").note, "This plan needs support confirmation.");
+  assert.equal(rows.get("Standard").evidenceLevel.value, "official-order");
+  assert.equal(rows.get("Standard").stockCount, null);
+  assert.ok(rows.get("Standard").riskTags.some((tag) => tag.value === "order-only"));
+  assert.equal(rows.get("Catalog only").status, "unknown");
+  assert.equal(rows.get("Catalog only").orderUrl, null);
+});
