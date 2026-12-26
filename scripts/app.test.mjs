@@ -132,6 +132,23 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
   }
   await settle("success");
   await t.test("success recovers product rows and summaries", assertSuccess);
+  for (const [name, products, total] of [
+    ["missing product list", undefined, 1],
+    ["non-array product list", {}, 1],
+    ["empty snapshot", [], 0],
+    ["fewer rows than advertised", payload.products, 2],
+    ["more rows than advertised", [...payload.products, ...payload.products], 1]
+  ]) {
+    await t.test(`${name} is a load failure, not an inventory result`, async () => {
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, products, summary: { ...payload.summary, total } });
+      page.finishAnimations();
+      assertUnavailable(page);
+    });
+  }
+  page.click("[data-refresh]");
+  await settle("success");
+  await t.test("a complete snapshot recovers after incomplete JSON", assertSuccess);
   await t.test("submitting inventory filters keeps the search on the current page", () => {
     page.change("[data-filter-provider]", payload.products[0].provider);
     assert.equal(page.submitFrom("[data-search]"), true, "a native GET would reload and clear the filters");
