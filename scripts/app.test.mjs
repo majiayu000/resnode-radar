@@ -315,6 +315,35 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       }
     }
   });
+  await t.test("a mobile buyer can inspect the record without opening checkout or selecting another plan", async () => {
+    const sample = {
+      ...payload.products[0], note: "Plan overview", evidence: "Observed <3 units> & an order link",
+      fetchedAt: "2024-06-05T12:00:00Z", sourceUrl: "https://example.invalid/catalog"
+    };
+    const renderCard = async (product) => {
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, products: [product] });
+      return page.document.querySelector("[data-mobile-products] article");
+    };
+    const card = await renderCard(sample);
+    assert.match(card.querySelector("p").textContent, /Plan overview/);
+    assert.equal(card.querySelector("a.link").getAttribute("href"), sample.orderUrl);
+    const details = card.querySelector("details");
+    assert.ok(details, "the single plan must expose its own evidence");
+    assert.ok(details.querySelector("summary"));
+    assert.equal(details.querySelector(".detail-evidence").textContent, sample.evidence);
+    assert.match(details.textContent, /抓取时间[^\n]*2024/, "show the row timestamp, not the snapshot date");
+    assert.equal(details.querySelector("a").getAttribute("href"), sample.sourceUrl);
+
+    const fallback = await renderCard({ ...sample, sourceUrl: null, finalUrl: "https://example.invalid/final" });
+    assert.equal(fallback.querySelector("details a").getAttribute("href"), "https://example.invalid/final");
+
+    const sourceOnly = await renderCard({ ...sample, orderUrl: null, note: "-", fetchedAt: null });
+    assert.equal(sourceOnly.querySelector("p").textContent, sample.evidence);
+    assert.equal(sourceOnly.querySelector("a.link").getAttribute("href"), sample.sourceUrl);
+    assert.equal(sourceOnly.querySelectorAll("a").length, 1, "don't repeat the primary source link");
+    assert.equal(sourceOnly.querySelector("details"), null, "don't offer an empty disclosure");
+  });
   await t.test("an older Reader catalog link is a source action on desktop and mobile", async () => {
     const category = "https://example.invalid/store/local";
     const product = { ...payload.products[0], adapter: "aaitr_store", stockCount: null,

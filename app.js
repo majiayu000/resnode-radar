@@ -199,6 +199,16 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
     .map((product) => {
       const checked = state.selected.has(product._stableKey) ? "checked" : "";
       const action = productAction(product);
+      const sourceHref = safeUrl(product.sourceUrl || product.finalUrl);
+      const fetchedAt = formatDateTime(product.fetchedAt);
+      const overview = hasDisplayValue(product.note) ? product.note : product.evidence;
+      const evidenceDetails = [
+        hasDisplayValue(product.evidence) && product.evidence !== overview
+          ? `<p class="detail-evidence">${escapeHtml(text(product.evidence))}</p>` : "",
+        fetchedAt !== "-" ? `<p>抓取时间：${escapeHtml(fetchedAt)}</p>` : "",
+        sourceHref !== "#" && sourceHref !== action.href
+          ? `<p><a href="${escapeHtml(sourceHref)}" target="_blank" rel="nofollow noopener">查看记录来源</a></p>` : ""
+      ].join("");
       return `
         <article class="mobile-product-card">
           <div class="mobile-card-head">
@@ -209,7 +219,7 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
             ${product.recommended ? '<span class="rec">推荐</span>' : ""}
           </div>
           <h3>${escapeHtml(text(product.name))}</h3>
-          <p>${escapeHtml(text(product.note || product.evidence))}</p>
+          <p>${escapeHtml(text(overview))}</p>
           <dl>
             <div><dt>区域</dt><dd>${escapeHtml(text(product.region))}</dd></div>
             <div><dt>类型</dt><dd><span class="chip chip-ip ${escapeHtml(product._ipType.className)}">${escapeHtml(product._ipType.label)}</span></dd></div>
@@ -221,6 +231,7 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
             <div><dt>证据</dt><dd>${renderEvidenceBadge(product)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
           </dl>
+          ${evidenceDetails ? `<details><summary>查看监控证据</summary>${evidenceDetails}</details>` : ""}
           <a class="link ${action.soft ? "is-soft" : ""}" href="${escapeHtml(action.href)}" target="_blank" rel="nofollow sponsored noopener">${action.text}</a>
         </article>
       `;
