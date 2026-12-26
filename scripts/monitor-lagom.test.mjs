@@ -246,3 +246,23 @@ test("a priced catalog card alone is not evidence of an official order entry", (
   assert.equal(catalog.evidenceLevel.value, "unverified");
   assert.equal(checkout.evidenceLevel.value, "official-order");
 });
+
+test("Lagom inventory reads the entire grouped stock count, not its trailing digits", () => {
+  const cases = [
+    ["1,000", 1000], ["1,234", 1234], ["12,345,678", 12345678], ["5，001", 5001],
+    ["99", 99], ["+25", 25], ["0", 0], ["1,00", null], ["1.5", null], ["-1", null], ["9007199254740992", null]
+  ];
+  const { products, summary } = runMonitor(cases.map(([display], i) =>
+    card({ name: `Plan ${i}`, stock: `${display} 可用` })
+  ).join(""));
+  assert.equal(products.length, cases.length);
+  for (const [i, [display, count]] of cases.entries()) {
+    const plan = products.find(({ name }) => name === `Plan ${i}`);
+    assert.equal(plan.stockCount, count, display);
+    assert.equal(plan.status, count === null ? "unknown" : count > 0 ? "available" : "unavailable", display);
+    assert.equal(plan.evidenceLevel.value, count === null ? "unverified" : count > 0 ? "stock-count" : "unavailable", display);
+  }
+  assert.equal(summary.available, 6);
+  assert.equal(summary.unavailable, 1);
+  assert.equal(summary.unknown, 4);
+});
