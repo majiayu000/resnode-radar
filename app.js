@@ -445,6 +445,16 @@ function openCompare() {
   document.querySelector("[data-compare-dialog]")?.showModal();
 }
 
+// Comparisons refer to a specific inventory snapshot. Refreshes already
+// discard its selections, so the corresponding dialog must not outlive it.
+function invalidateComparison() {
+  state.selected.clear();
+  const dialog = document.querySelector("[data-compare-dialog]");
+  if (dialog?.open) dialog.close();
+  const grid = document.querySelector("[data-compare-grid]");
+  if (grid) grid.innerHTML = "";
+}
+
 function countedOptions(list, valueGetter, labelGetter = valueGetter) {
   const counts = new Map();
   for (const item of list) {
@@ -682,7 +692,7 @@ async function loadMonitorData() {
     }
     state.products = payload.products.map(normalizeProduct);
     state.payload = payload;
-    state.selected.clear();
+    invalidateComparison();
     hydrateFilterOptions();
     syncFilterControls();
     renderCounts();
@@ -693,7 +703,7 @@ async function loadMonitorData() {
     dataLoadError = `本站监控数据加载失败：${error.message}。当前库存未知。`;
     state.payload = null;
     state.products = [];
-    state.selected.clear();
+    invalidateComparison();
     hydrateFilterOptions();
     renderCounts();
     renderSummary();

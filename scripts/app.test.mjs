@@ -32,6 +32,9 @@ function installPage(t) {
     } },
     dataset: { get() { return Object.fromEntries(Object.entries(this.attributes).filter(([key]) => key.startsWith("data-")).map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase()), value])); } },
     style: { get() { if (!styles.has(this)) styles.set(this, {}); return styles.get(this); } },
+    open: { get() { return this.hasAttribute("open"); } },
+    showModal: { value() { this.setAttribute("open", ""); } },
+    close: { value() { this.removeAttribute("open"); } },
     addEventListener: { value(event, handler) { if (!handlers.has(this)) handlers.set(this, {}); handlers.get(this)[event] = handler; } }
   })) {
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, ...descriptor });
@@ -53,6 +56,10 @@ function installPage(t) {
     change(selector, value) {
       const node = document.querySelector(selector);
       node.value = value;
+      handlers.get(node).change({ target: node });
+    },
+    check(node) {
+      node.checked = true;
       handlers.get(node).change({ target: node });
     },
     submitFrom(selector) {
@@ -371,6 +378,50 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       }
     }
   });
+  const compareProducts = ["Old A", "Old B"].map(name => ({ ...payload.products[0], name, id: name }));
+  const comparePayload = { ...payload, summary: { ...payload.summary, total: 2, available: 2 }, products: compareProducts };
+  for (const kind of ["success", "http"]) {
+    await t.test(`an authoritative refresh ${kind} invalidates an open comparison`, async () => {
+      const dialog = page.document.querySelector("[data-compare-dialog]");
+      page.click("[data-refresh]");
+      await settle("success", comparePayload);
+      for (const box of page.document.querySelectorAll("[data-mobile-products] input[data-select]")) {
+        page.check(box);
+      }
+      assert.equal(page.text("[data-selected-count]"), "2");
+      // Users can open the comparison while a requested refresh is pending.
+      page.click("[data-refresh]");
+      page.click("[data-open-compare]");
+      assert.equal(dialog.open, true);
+      assert.match(page.text("[data-compare-grid]"), /Old A/);
+      assert.match(page.text("[data-compare-grid]"), /Old B/);
+
+      await settle(kind);
+      assert.equal(page.text("[data-selected-count]"), "0");
+      assert.equal(dialog.open, false, "the invalidated snapshot must not remain on screen");
+      assert.equal(page.text("[data-compare-grid]"), "");
+    });
+  }
+
+  await t.test("a superseded refresh cannot invalidate a comparison of the current snapshot", async () => {
+    page.click("[data-refresh]");
+    const older = requests.shift();
+    page.click("[data-refresh]");
+    await settle("success", comparePayload);
+    for (const box of page.document.querySelectorAll("[data-mobile-products] input[data-select]")) {
+      page.check(box);
+    }
+    page.click("[data-open-compare]");
+    older.reject(new TypeError("superseded request failed"));
+    await new Promise(setImmediate);
+    const dialog = page.document.querySelector("[data-compare-dialog]");
+    assert.equal(dialog.open, true);
+    assert.match(page.text("[data-compare-grid]"), /Old A/);
+    assert.match(page.text("[data-compare-grid]"), /Old B/);
+    assert.equal(page.text("[data-selected-count]"), "2");
+    dialog.close();
+  });
+
   await t.test("a superseded response body cannot overwrite the latest snapshot", async () => {
     page.click("[data-refresh]");
     const older = requests.shift();
