@@ -120,3 +120,30 @@ test("publication validator accounts for each configured source, including failu
     });
   }
 });
+
+test("publication requires distinct product IDs even when all source and summary counts agree", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-product-ids-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  mkdirSync(join(dir, "monitor"));
+  for (const [name, second, diagnostic] of [
+    ["different IDs from the same source", products[1], null],
+    ["different IDs from different sources", { ...products[1], sourceId: "other" }, null],
+    ["repeated ID in one source", { ...products[1], id: product.id }, "duplicate product id: test-available"],
+    ["repeated ID across sources", { ...products[1], id: product.id, sourceId: "other" }, "duplicate product id: test-available"],
+    ["whitespace ID", { ...products[1], id: " " }, "product id must be a nonempty string"],
+    ["numeric ID", { ...products[1], id: 7 }, "product id must be a nonempty string"]
+  ]) {
+    await t.test(name, () => {
+      const rows = [product, second];
+      const sources = Array.from(new Set(rows.map((row) => row.sourceId)), (id) => ({ id }));
+      const data = { schemaVersion: 1, generatedAt: product.fetchedAt, sourceCount: sources.length, products: rows, summary };
+      writeFileSync(join(dir, "data/products.json"), JSON.stringify(data));
+      writeFileSync(join(dir, "monitor/sources.json"), JSON.stringify(sources));
+      const result = spawnSync(process.execPath, [validator, "--check-sources"], { cwd: dir, encoding: "utf8" });
+      assert.ifError(result.error);
+      assert.equal(result.status, diagnostic ? 1 : 0, result.stderr || result.stdout);
+      if (diagnostic) assert.ok(result.stderr.includes(diagnostic), result.stderr);
+    });
+  }
+});

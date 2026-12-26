@@ -18,12 +18,16 @@ if (!payload.products?.length) fail("products must not be empty");
 // The dashboard reads these counters directly from the published snapshot.
 const expectedSummary = { total: 0, ...Object.fromEntries([...validStatuses].map((status) => [status, 0])) };
 const representedSources = new Set();
+const productIds = new Set();
 for (const product of Array.isArray(payload.products) ? payload.products : []) {
+  if (typeof product.id !== "string" || !product.id.trim()) fail("product id must be a nonempty string");
+  else if (productIds.has(product.id)) fail(`duplicate product id: ${product.id}`);
+  else productIds.add(product.id);
   if (typeof product.sourceId === "string" && product.sourceId.trim()) representedSources.add(product.sourceId);
   else fail(`product ${product.id ?? "<unknown>"} must have a nonempty string sourceId`);
   expectedSummary.total++;
   if (validStatuses.has(product.status)) expectedSummary[product.status]++;
-  for (const field of ["id", "sourceId", "provider", "category", "adapter", "sourceUrl", "fetchedAt", "status", "statusLabel", "evidence"]) {
+  for (const field of ["sourceId", "provider", "category", "adapter", "sourceUrl", "fetchedAt", "status", "statusLabel", "evidence"]) {
     if (product[field] === undefined || product[field] === null || product[field] === "") fail(`product ${product.id ?? "<unknown>"} missing ${field}`);
   }
   if (!validStatuses.has(product.status)) fail(`product ${product.id} has invalid status ${product.status}`);
