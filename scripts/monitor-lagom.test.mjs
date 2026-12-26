@@ -266,3 +266,23 @@ test("Lagom inventory reads the entire grouped stock count, not its trailing dig
   assert.equal(summary.unavailable, 1);
   assert.equal(summary.unknown, 4);
 });
+
+test("Lagom prices retain the quoted billing cycle without borrowing transfer periods", () => {
+  const cases = [
+    ["Inline", '<span class="price-amount">起 $10.00 USD 月繳</span>', "$10.00 USD/月繳"],
+    ["Annual", '<span class="price-amount">$10.00 USD / Annually</span>', "$10.00 USD/Annually"],
+    ["Separate", '<div class="price-amount">$10.00 USD</div><div>月缴</div>', "$10.00 USD/月缴"],
+    ["Traffic", '<div class="price-amount">$10.00 USD</div><div>每月流量：1TB</div>', "$10.00 USD"],
+    ["Unspecified", '<div class="price-amount">$10.00 USD</div>', "$10.00 USD"],
+    ["Dedicated", '<div class="price-amount">$10.00 USD</div><div class="price-cycle">半年繳</div>', "$10.00 USD/半年繳"]
+  ];
+  const { products } = runMonitor(cases.map(([name, markup]) =>
+    `<div class="product"><h3>${name}</h3>${markup}</div>`
+  ).join(""));
+  assert.equal(products.length, cases.length);
+  for (const [name, , price] of cases) {
+    const product = products.find((row) => row.name === name);
+    assert.equal(product.price, price, name);
+    assert.equal(product.priceValue, 10, name);
+  }
+});
