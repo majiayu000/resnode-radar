@@ -3,7 +3,7 @@ import { parse } from "node-html-parser";
 const defaultCardSelector = ".product, .package";
 const defaultNameSelector = ".package-title, .product-title, h3, h4";
 const pricePattern = /(?:¥|￥|\$)\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*(?:CNY|USD|CAD|元)?|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元/i;
-const stockPattern = /(\d+)\s*可用|Sold Out|Out of Stock|缺货中|缺货|售罄|已售罄/i;
+const stockPattern = /([+-]?[\d.][\d.,，]*)\s*可用|Sold Out|Out of Stock|缺货中|缺货|售罄|已售罄/gi;
 
 function firstText(card, selectors, cleanText) {
   for (const selector of selectors.split(",")) {
@@ -60,21 +60,17 @@ function locationAndRoute(source, features, lines) {
 }
 
 function stockState(text) {
-  const match = text.match(stockPattern);
-  if (!match) return { status: null, label: "", count: null };
-  if (match[1] != null) {
-    const count = Number(match[1]);
-    return {
-      status: count > 0 ? "available" : "unavailable",
-      label: `${count} 可用`,
-      count
-    };
+  for (const match of text.matchAll(stockPattern)) {
+    if (match[1] == null) return { status: "unavailable", label: match[0], count: 0 };
+
+    // Validate the whole token: matching just the last digits turns 1,000 into zero.
+    const digits = match[1].replaceAll("，", ",");
+    if (!/^\+?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(digits)) continue;
+    const count = Number(digits.replaceAll(",", ""));
+    if (!Number.isSafeInteger(count)) continue;
+    return { status: count > 0 ? "available" : "unavailable", label: `${count} 可用`, count };
   }
-  return {
-    status: "unavailable",
-    label: match[0],
-    count: 0
-  };
+  return { status: null, label: "", count: null };
 }
 
 function orderLink(card, baseUrl, absoluteUrl, cleanText) {
