@@ -274,6 +274,24 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       }
     }
   });
+  await t.test("an older Reader catalog link is a source action on desktop and mobile", async () => {
+    const category = "https://example.invalid/store/local";
+    const product = { ...payload.products[0], adapter: "aaitr_store", stockCount: null,
+      orderUrl: category, sourceUrl: "https://example.invalid/store/main",
+      raw: { strategy: "reader_snapshot", sourcePageUrl: category, stockLabel: "In Stock" },
+      evidenceLevel: { value: "snapshot", label: "第三方快照", className: "is-snapshot" },
+      riskTags: ["order-only", "stock-unstated"].map((value) => ({ value, label: value, severity: "medium" }))
+    };
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products: [product] });
+    for (const view of ["[data-products]", "[data-mobile-products]"]) {
+      const link = page.document.querySelector(`${view} a.link`);
+      assert.equal(link.textContent.trim(), "查看源");
+      assert.equal(link.getAttribute("href"), category);
+      assert.doesNotMatch(page.text(view), /order-only/);
+      assert.match(page.text(view), /stock-unstated/);
+    }
+  });
   await t.test("price filter options and rows distinguish unpriced products from free ones", async () => {
     const products = [
       ["Unpriced plan", null], ["Blank plan", ""], ["Omitted plan", undefined],

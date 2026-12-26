@@ -165,6 +165,12 @@ export function stableCompare(a, b) {
 const evidenceLevels = new Set(["stock-count", "official-order", "snapshot", "unavailable", "blocked", "error", "unverified"]);
 
 export function normalizeProduct(product, index) {
+  // Earlier snapshots duplicated the Reader's catalog source into orderUrl.
+  if (product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot" &&
+      product.orderUrl && product.orderUrl === product.raw.sourcePageUrl) {
+    product = { ...product, sourceUrl: product.raw.sourcePageUrl, orderUrl: null,
+      riskTags: Array.isArray(product.riskTags) ? product.riskTags.filter((tag) => tag?.value !== "order-only") : product.riskTags };
+  }
   const ipType = inferIpType(product);
   const normalized = {
     ...product,

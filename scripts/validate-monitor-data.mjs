@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 
 const payload = JSON.parse(readFileSync("data/products.json", "utf8"));
 const validStatuses = new Set(["available", "unavailable", "unknown", "blocked", "error"]);
@@ -23,8 +24,11 @@ for (const product of Array.isArray(payload.products) ? payload.products : []) {
     if (product[field] === undefined || product[field] === null || product[field] === "") fail(`product ${product.id ?? "<unknown>"} missing ${field}`);
   }
   if (!validStatuses.has(product.status)) fail(`product ${product.id} has invalid status ${product.status}`);
-  if (product.status === "available" && !product.orderUrl && !(Number.isSafeInteger(product.stockCount) && product.stockCount > 0)) {
-    fail(`available product ${product.id} must include orderUrl or a positive integer stockCount`);
+  const positiveReaderHeading = product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot"
+    && product.evidenceLevel?.value === "snapshot" && product.stockCount == null
+    && product.raw.sourcePageUrl === product.sourceUrl && statusFromSnapshotStock(product.raw.stockLabel) === "available";
+  if (product.status === "available" && !product.orderUrl && !(Number.isSafeInteger(product.stockCount) && product.stockCount > 0) && !positiveReaderHeading) {
+    fail(`available product ${product.id} must include orderUrl or a positive integer stockCount or a labeled positive Reader snapshot`);
   }
   if (!product.evidenceLevel || typeof product.evidenceLevel !== "object") fail(`product ${product.id} missing evidenceLevel`);
   if (product.evidenceLevel && !validEvidenceLevels.has(product.evidenceLevel.value)) {

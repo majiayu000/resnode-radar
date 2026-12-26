@@ -35,7 +35,7 @@ globalThis.fetch = async (input, options, redirects = 0) => {
 };
 `;
 
-function runMonitor(routes, overrides = {}) {
+function runMonitor(routes, overrides = {}, { validate = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "resnode-monitor-test-"));
   try {
     mkdirSync(join(dir, "monitor"));
@@ -56,6 +56,7 @@ function runMonitor(routes, overrides = {}) {
       cwd: dir,
       env: { ...process.env, MONITOR_FETCH_RETRIES: "0", MONITOR_CONCURRENCY: "1" }
     });
+    if (validate) execFileSync(process.execPath, [fileURLToPath(new URL("./validate-monitor-data.mjs", import.meta.url))], { cwd: dir });
     return {
       products: JSON.parse(readFileSync(join(dir, "data/products.json"), "utf8")).products,
       calls: JSON.parse(readFileSync(join(dir, "calls.json"), "utf8"))
@@ -356,4 +357,23 @@ test("WHMCS resolves checkout links from the final document after a directory re
     Relative: "https://www.lisahost.com/billing/store/cart.php?a=add&pid=41",
     "Root-relative": "https://www.lisahost.com/cart.php?a=add&pid=42"
   });
+});
+
+test("Reader stock headings carry the matching catalog source, never a checkout link", () => {
+  const category = "https://www.aaitr.com/store/other-category";
+  const reader = `https://r.jina.ai/${category}`;
+  const { products, calls } = runMonitor({
+    [sourceUrl]: { body: "No product cards" },
+    [reader]: { body: "Markdown Content:\nFirst plan Plenty in Stock\nSecond plan Sold Out" }
+  }, { readerSnapshot: { enabled: true, urls: [category] } }, { validate: true });
+  assert.deepEqual(calls.map(({ url }) => url), [sourceUrl, reader]);
+  assert.deepEqual(products.map(({ status }) => status), ["available", "unavailable"]);
+  for (const plan of products) {
+    assert.equal(plan.orderUrl, null, plan.name);
+    assert.equal(plan.sourceUrl, category, plan.name);
+    assert.equal(plan.stockCount, null);
+    assert.ok(!plan.riskTags.some(({ value }) => value === "order-only"));
+  }
+  assert.equal(products[0].evidenceLevel.value, "snapshot");
+  assert.ok(products[0].riskTags.some(({ value }) => value === "stock-unstated"));
 });

@@ -59,3 +59,32 @@ test("available rows without an order link need a positive integer stock count",
     assert.match(result.stderr, /orderUrl or a positive integer stockCount/);
   }
 });
+
+test("available Reader rows without checkout require a positive snapshot heading", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-reader-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  const reader = {
+    ...product, adapter: "aaitr_store", orderUrl: null, stockCount: null,
+    evidenceLevel: { value: "snapshot", label: "第三方快照", className: "is-snapshot" },
+    raw: { strategy: "reader_snapshot", sourcePageUrl: product.sourceUrl, stockLabel: "Plenty in Stock" }
+  };
+  for (const [patch, valid] of [
+    [{}, true],
+    [{ raw: { ...reader.raw, stockLabel: "库存充足" } }, true],
+    [{ raw: { ...reader.raw, stockLabel: "Not in Stock" } }, false],
+    [{ raw: { ...reader.raw, stockLabel: "Sold Out" } }, false],
+    [{ raw: { ...reader.raw, stockLabel: "" } }, false],
+    [{ raw: { ...reader.raw, strategy: "direct_http" } }, false],
+    [{ adapter: "fixture" }, false],
+    [{ evidenceLevel: product.evidenceLevel }, false]
+  ]) {
+    const row = { ...reader, ...patch };
+    const payload = { schemaVersion: 1, generatedAt: row.fetchedAt, sourceCount: 1,
+      products: [row], summary: { ...summary, total: 1, blocked: 0 } };
+    writeFileSync(join(dir, "data/products.json"), JSON.stringify(payload));
+    const result = spawnSync(process.execPath, [validator], { cwd: dir, encoding: "utf8" });
+    assert.ifError(result.error);
+    assert.equal(result.status, valid ? 0 : 1, JSON.stringify(patch) + ": " + result.stderr);
+  }
+});
