@@ -68,7 +68,12 @@ export function stableProductKey(product, index) {
     .join("|");
 }
 
+const pendingIpType = Object.freeze({ value: "pending", label: "待核验", className: "is-pending" });
+
 export function inferIpType(product) {
+  // Failed sources retain configured route hints, but no parsed plan backs them.
+  if (product.status === "blocked" || product.status === "error") return pendingIpType;
+
   const value = [
     product.provider,
     product.name,
@@ -94,7 +99,7 @@ export function inferIpType(product) {
   if (/原生\s*IP|native/i.test(value)) {
     return { value: "native", label: "原生IP", className: "is-native" };
   }
-  return { value: "pending", label: "待核验", className: "is-pending" };
+  return pendingIpType;
 }
 
 export function evidenceText(product) {
