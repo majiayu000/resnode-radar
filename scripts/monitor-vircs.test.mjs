@@ -153,3 +153,27 @@ test("other providers retain off-host redirects and order-entry parsing", () => 
   assert.equal(payload.products[0].status, "available");
   assert.equal(payload.products[0].finalUrl, offHost);
 });
+
+for (const [name, expected] of [
+  ["Native IP VPS", false],
+  ["International transit VPS", false],
+  ["普通 VPS", false],
+  ["家宽NAT端口", true],
+  ["IPv4 NAT VPS", true],
+  ["NAT64 VPS", true],
+  ["CGNAT VPS", true],
+  ["SNAT VPS", true],
+  ["DNAT VPS", true],
+  ["共享 IPv4", true],
+  ["Shared IPv4", true]
+]) {
+  test(`NAT/shared risk follows network terms in the plan name: ${name}`, () => {
+    const { payload } = runMonitor({
+      [sourceUrl]: { body: productHtml({ data: { ...product, name }, available: 3 }) }
+    });
+    const row = payload.products[0];
+    assert.equal(row.name, name);
+    assert.equal(row.status, "available");
+    assert.equal(row.riskTags.some((tag) => tag.value === "nat-shared"), expected);
+  });
+}
