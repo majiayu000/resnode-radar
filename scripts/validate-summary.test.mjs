@@ -147,3 +147,39 @@ test("publication requires distinct product IDs even when all source and summary
     });
   }
 });
+
+test("a checkout URL cannot justify a false stock count", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-quantity-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  mkdirSync(join(dir, "monitor"));
+  writeFileSync(join(dir, "monitor/sources.json"), JSON.stringify([{ id: product.sourceId }]));
+  const precise = { value: "stock-count", label: "precise stock", className: "is-count" };
+  const unavailable = { value: "unavailable", label: "unavailable", className: "is-unavailable" };
+  for (const [name, patch, diagnostic] of [
+    ["order only, absent count", {}, null],
+    ["order only, null count", { stockCount: null }, null],
+    ["positive precise count", { stockCount: 5, evidenceLevel: precise }, null],
+    ["sold out with zero", { stockCount: 0, status: "unavailable", evidenceLevel: unavailable }, null],
+    ["not payable despite remaining stock", { stockCount: 3, status: "unavailable", evidenceLevel: unavailable }, null],
+    ["negative count with checkout", { stockCount: -1 }, "stockCount must be a nonnegative safe integer"],
+    ["fractional count with checkout", { stockCount: 0.5 }, "stockCount must be a nonnegative safe integer"],
+    ["unsafe count with checkout", { stockCount: Number.MAX_SAFE_INTEGER + 1 }, "stockCount must be a nonnegative safe integer"],
+    ["string count with checkout", { stockCount: "5" }, "stockCount must be a nonnegative safe integer"],
+    ["boolean count with checkout", { stockCount: true }, "stockCount must be a nonnegative safe integer"],
+    ["precise badge without a count", { stockCount: null, evidenceLevel: precise }, "stock-count evidence requires"],
+    ["available despite zero stock", { stockCount: 0 }, "contradicts zero stockCount"]
+  ]) {
+    await t.test(name, () => {
+      const row = { ...product, ...patch };
+      const counts = { total: 1, available: 0, unavailable: 0, unknown: 0, blocked: 0, error: 0, [row.status]: 1 };
+      writeFileSync(join(dir, "data/products.json"), JSON.stringify({
+        schemaVersion: 1, generatedAt: row.fetchedAt, sourceCount: 1, products: [row], summary: counts
+      }));
+      const result = spawnSync(process.execPath, [validator, "--check-sources"], { cwd: dir, encoding: "utf8" });
+      assert.ifError(result.error);
+      assert.equal(result.status, diagnostic ? 1 : 0, result.stderr || result.stdout);
+      if (diagnostic) assert.ok(result.stderr.includes(diagnostic), result.stderr);
+    });
+  }
+});
