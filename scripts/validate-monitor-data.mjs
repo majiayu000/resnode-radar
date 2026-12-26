@@ -31,6 +31,17 @@ for (const product of Array.isArray(payload.products) ? payload.products : []) {
     if (product[field] === undefined || product[field] === null || product[field] === "") fail(`product ${product.id ?? "<unknown>"} missing ${field}`);
   }
   if (!validStatuses.has(product.status)) fail(`product ${product.id} has invalid status ${product.status}`);
+  // A checkout URL can establish orderability, but it cannot turn a missing
+  // or malformed quantity into precise inventory evidence.
+  if (product.stockCount != null && !(Number.isSafeInteger(product.stockCount) && product.stockCount >= 0)) {
+    fail(`product ${product.id} stockCount must be a nonnegative safe integer when supplied`);
+  }
+  if (product.evidenceLevel?.value === "stock-count" && !(Number.isSafeInteger(product.stockCount) && product.stockCount > 0)) {
+    fail(`product ${product.id} stock-count evidence requires a positive integer stockCount`);
+  }
+  if (product.status === "available" && product.stockCount === 0) {
+    fail(`available product ${product.id} contradicts zero stockCount`);
+  }
   const positiveReaderHeading = product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot"
     && product.evidenceLevel?.value === "snapshot" && product.stockCount == null
     && product.raw.sourcePageUrl === product.sourceUrl && statusFromSnapshotStock(product.raw.stockLabel) === "available";
