@@ -672,8 +672,14 @@ async function loadMonitorData() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (load !== latestLoad) return;
+    if (!Array.isArray(payload?.products) || payload.products.length === 0) {
+      throw new Error("快照缺少产品记录");
+    }
+    if (payload.summary?.total !== payload.products.length) {
+      throw new Error("快照记录与汇总数量不一致");
+    }
+    state.products = payload.products.map(normalizeProduct);
     state.payload = payload;
-    state.products = Array.isArray(state.payload.products) ? state.payload.products.map(normalizeProduct) : [];
     state.selected.clear();
     hydrateFilterOptions();
     syncFilterControls();
