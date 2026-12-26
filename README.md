@@ -117,7 +117,7 @@ from the published `data/products.json` and marks the snapshot stale at 18 hours
 of age, so a normally delayed run does not trigger the warning. Reloading the
 page only reads the published snapshot.
 
-Current adapters cover VIRCS, LisaHost, ZoroCloud, CstoneCloud, 学长网络, YINNET, PoloCloud, ZLIDC, and AaITR. `available` means the parser found a provider-backed positive stock count or an official order path; when stock count is not stated, the evidence field labels it as an order entry rather than precise stock.
+Current adapters cover VIRCS, LisaHost, ZoroCloud, CstoneCloud, 学长网络, YINNET, PoloCloud, ZLIDC, and AaITR. For official sources, `available` means the parser found positive stock or an order path. AaITR Reader rows can instead report an explicitly positive stock heading from a third-party snapshot. Those rows link to the matching provider catalog for verification; the heading does not prove a checkout link or a precise count.
 
 ## License
 

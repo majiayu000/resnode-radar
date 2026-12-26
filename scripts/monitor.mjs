@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
+import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
 
@@ -103,8 +104,8 @@ function riskTags(product) {
   const blockedOfficialAttempt = product.raw?.strategy === "reader_snapshot" &&
     product.raw?.attempts?.some((attempt) => attempt.strategy !== "reader_snapshot" && attempt.outcome === "blocked");
 
-  if (product.status === "available" && product.orderUrl && stockCount === null) {
-    addRiskTag(tags, "order-only", "仅证明可下单", "medium");
+  if (product.status === "available" && stockCount === null) {
+    if (product.orderUrl) addRiskTag(tags, "order-only", "仅证明可下单", "medium");
     addRiskTag(tags, "stock-unstated", "库存未明示", "medium");
   }
   if (/reader_snapshot|third-party|snapshot|第三方|快照/i.test(evidence)) {
@@ -582,12 +583,6 @@ function readerPathSlug(sourcePageUrl, index) {
   return `${path || "page"}-${index + 1}`;
 }
 
-function statusFromSnapshotStock(stockLabel) {
-  if (/Sold Out|Out of Stock|已售罄|售罄|缺货|无货/i.test(stockLabel)) return "unavailable";
-  if (/Limited Stock|Plenty in Stock|In Stock|库存充足|库存不足|有货/i.test(stockLabel)) return "available";
-  return "unknown";
-}
-
 function parseAaitrReaderSnapshot(source, fetchResult, sourcePageUrl, attempt) {
   const content = String(fetchResult.html ?? "").split(/Markdown Content:\s*/i).at(1) ?? fetchResult.html;
   const lines = String(content)
@@ -637,7 +632,8 @@ function parseAaitrReaderSnapshot(source, fetchResult, sourcePageUrl, attempt) {
       status,
       statusLabel,
       stockCount: null,
-      orderUrl: sourcePageUrl,
+      sourceUrl: sourcePageUrl,
+      orderUrl: null,
       evidence: `AaITR reader_snapshot parsed ${sourcePageUrl}; stock=${block.stockLabel}; no parseable official product data obtained; see attempts`,
       raw: {
         stockLabel: block.stockLabel,
