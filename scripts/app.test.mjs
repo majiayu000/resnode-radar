@@ -26,6 +26,10 @@ function installPage(t) {
     t.after(() => original ? Object.defineProperty(globalThis, name, original) : delete globalThis[name]);
   }
   for (const [name, descriptor] of Object.entries({
+    contains: { value(other) {
+      for (let node = other; node; node = node.parentNode) if (node === this) return true;
+      return false;
+    } },
     dataset: { get() { return Object.fromEntries(Object.entries(this.attributes).filter(([key]) => key.startsWith("data-")).map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase()), value])); } },
     style: { get() { if (!styles.has(this)) styles.set(this, {}); return styles.get(this); } },
     addEventListener: { value(event, handler) { if (!handlers.has(this)) handlers.set(this, {}); handlers.get(this)[event] = handler; } }
@@ -42,6 +46,10 @@ function installPage(t) {
     document,
     text: (selector) => document.querySelector(selector).textContent.trim(),
     click(selector) { const node = document.querySelector(selector); handlers.get(node).click({ target: node }); },
+    clickInTable(selector) {
+      const body = document.querySelector("[data-products]");
+      handlers.get(body).click({ target: body.querySelector(selector) });
+    },
     change(selector, value) {
       const node = document.querySelector(selector);
       node.value = value;
@@ -155,6 +163,32 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(page.document.querySelector("[data-filter-provider]").value, payload.products[0].provider);
     assert.equal(page.text("[data-result-count]"), "显示 1 / 1 条");
     page.click("[data-filter-reset]");
+  });
+  await t.test("desktop disclosure exposes evidence through a native button and keeps pointer state in sync", () => {
+    const button = page.document.querySelector("[data-products] button[data-toggle-detail]");
+    assert.ok(button, "product details need a keyboard-operable control");
+    assert.equal(button.getAttribute("type"), "button");
+    assert.equal(button.getAttribute("aria-expanded"), "false");
+    assert.ok(button.getAttribute("aria-label").includes(payload.products[0].name));
+    // Native buttons dispatch click for Enter/Space. The delegated click path
+    // must update the same button without discarding keyboard focus.
+    page.clickInTable("[data-toggle-detail]");
+    assert.equal(button.getAttribute("aria-expanded"), "true");
+    assert.match(page.text("[data-products] .row-detail"), /抓取时间/);
+    assert.match(page.text("[data-products] .row-detail"), /来源/);
+    assert.equal(page.document.querySelector("[data-products] [data-toggle-detail]"), button);
+    for (const selector of ["input[data-select]", "a.prov", "a.link"]) {
+      page.clickInTable(selector);
+      assert.equal(button.getAttribute("aria-expanded"), "true", selector);
+    }
+    page.clickInTable(".cell-note");
+    assert.equal(button.getAttribute("aria-expanded"), "false");
+    assert.equal(page.document.querySelector("[data-products] .row-detail"), null);
+    page.clickInTable(".cell-note");
+    assert.equal(button.getAttribute("aria-expanded"), "true");
+    page.clickInTable("[data-toggle-detail]");
+    assert.equal(button.getAttribute("aria-expanded"), "false");
+    assert.equal(page.document.querySelector("[data-products] .row-detail"), null);
   });
   await t.test("rendered mobile inventory and its controls have no aria-hidden ancestor", () => {
     const cards = page.document.querySelector("[data-mobile-products]");
