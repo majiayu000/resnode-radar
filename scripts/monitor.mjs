@@ -121,7 +121,8 @@ function riskTags(product) {
 
   const missingFields = ["region", "route", "hardware", "bandwidth"].filter((field) => !cleanText(product[field]));
   if (missingFields.length > 0) addRiskTag(tags, "incomplete-fields", "字段不完整", "medium");
-  if (/NAT|共享|shared/i.test(evidence)) addRiskTag(tags, "nat-shared", "NAT/共享", "medium");
+  // NAT-family acronyms are network signals; substrings in Native and International are not.
+  if (/\b(?:cg|[ds])?nat\d*\b|共享|shared/i.test(evidence)) addRiskTag(tags, "nat-shared", "NAT/共享", "medium");
   if (/实名|实名认证|KYC|需要认证/i.test(evidence)) addRiskTag(tags, "identity-required", "需要实名", "high");
   // LisaHost stores refund terms in a separate WHMCS feature. Match the whole
   // value so “48小时不满意，无条件” is not mistaken for “无”.
