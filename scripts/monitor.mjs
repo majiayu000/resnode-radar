@@ -340,7 +340,8 @@ function parseWhmcsGroup(source, fetchResult) {
     const features = featureMap(card);
     const hardware = cleanText([features.CPU, features["内存"], features["硬盘"]].filter(Boolean).join(" / "));
     const monthlyTraffic = features["月流量"] ? `月流量 ${features["月流量"]}` : null;
-    const bandwidth = cleanText([features["带宽"], features["流量"], monthlyTraffic, features.IP].filter(Boolean).join(" / "));
+    const natPorts = features["NAT端口"] ? `NAT端口 ${features["NAT端口"]}` : null;
+    const bandwidth = cleanText([features["带宽"], features["流量"], monthlyTraffic, features.IP, natPorts].filter(Boolean).join(" / "));
     const description = cleanText(card.querySelector("p")?.text);
     const orderText = cleanText(order?.text);
     const price = priceCore ? `${priceCore}${period ? `/${period}` : ""}` : null;

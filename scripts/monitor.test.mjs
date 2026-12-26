@@ -333,6 +333,23 @@ test("WHMCS exposes monthly traffic allowances in the public bandwidth field", (
     Object.fromEntries(cases.map(([name, , bandwidth]) => [name, bandwidth])));
 });
 
+test("WHMCS retains the advertised NAT port allowance in the public network specs", () => {
+  const cases = [
+    ["Small", "2 TCP/UDP"], ["Medium", "4 TCP/UDP"],
+    ["Large", "6 TCP/UDP"], ["XL", "10 TCP/UDP"], ["Unspecified", ""]
+  ];
+  const cards = cases.map(([name, ports], index) => `<div class="card"><h4>${name}</h4>
+    <ul><li>带宽 <b>50Mbps</b></li><li>月流量 <b>300GB</b></li><li>IP <b>共享1 IPv4</b></li>
+    ${ports ? `<li>NAT端口 <b>${ports}</b></li>` : ""}</ul>
+    <a href="/cart.php?a=add&amp;pid=${index + 1}">Order</a></div>`);
+  const { products } = runMonitor({ [sourceUrl]: { body: `<div id="products">${cards.join("")}</div>` } },
+    { adapter: "whmcs_group" }, { validate: true });
+  const networkByName = Object.fromEntries(products.map((product) => [product.name, product.bandwidth]));
+  assert.deepEqual(networkByName, Object.fromEntries(cases.map(([name, ports]) => [
+    name, "50Mbps / 月流量 300GB / 共享1 IPv4" + (ports ? ` / NAT端口 ${ports}` : "")
+  ])));
+});
+
 test("WHMCS resolves checkout links from the final document after a directory redirect", () => {
   const catalogUrl = "https://www.lisahost.com/legacy/catalog";
   const finalUrl = "https://www.lisahost.com/billing/store/";
