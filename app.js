@@ -134,7 +134,7 @@ function renderTable(animate = false) {
             <td class="cell-rec">${product.recommended ? '<span class="rec">推荐</span>' : '<span class="dash">—</span>'}</td>
             <td class="cell-product">
               <a class="prov" href="${escapeHtml(action.href)}" target="_blank" rel="nofollow sponsored noopener">${escapeHtml(text(product.provider))}</a>
-              <span class="prov-sub">${escapeHtml(text(product.name))}</span>
+              <button class="prov-sub" data-toggle-detail type="button" aria-expanded="${isOpen}" aria-label="${escapeHtml(text(product.name))}的产品详情">${escapeHtml(text(product.name))}</button>
             </td>
             <td>${escapeHtml(text(product.region))}</td>
             <td class="cell-note">${escapeHtml(text(product.note || product.evidence))}</td>
@@ -174,7 +174,9 @@ function toggleRow(tr) {
   if (!key) return;
   const product = state.products.find((item) => item._stableKey === key);
   if (!product) return;
-  if (state.expanded.has(key)) {
+  const isOpen = state.expanded.has(key);
+  tr.querySelector("[data-toggle-detail]")?.setAttribute("aria-expanded", String(!isOpen));
+  if (isOpen) {
     state.expanded.delete(key);
     tr.classList.remove("is-open");
     const next = tr.nextElementSibling;
@@ -609,7 +611,7 @@ function bindControls() {
   tableBody?.addEventListener("click", (event) => {
     const tr = event.target.closest("tr");
     if (!tr || !tableBody.contains(tr) || tr.classList.contains("row-detail")) return;
-    if (event.target.closest("input, a, button")) return;
+    if (event.target.closest("input, a, button") && !event.target.closest("[data-toggle-detail]")) return;
     toggleRow(tr);
   });
 
