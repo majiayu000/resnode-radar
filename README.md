@@ -86,6 +86,8 @@ Open `http://127.0.0.1:4173/`.
 
 Provider sources live in `monitor/sources.json`. Generated monitor output lives in `data/products.json`.
 
+Before publication, `npm run monitor:validate` checks that the snapshot contains at least one record for each configured source, including a blocked or error record when collection fails. Several products from the same source count once.
+
 The public frontend reads `data/products.json`; it does not contain fallback mock products. If a provider blocks scraping or parsing fails, the generated record must show `blocked` or `error`.
 
 Each generated product record should carry enough evidence for a human reader to

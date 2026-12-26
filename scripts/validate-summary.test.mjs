@@ -88,3 +88,35 @@ test("available Reader rows without checkout require a positive snapshot heading
     assert.equal(result.status, valid ? 0 : 1, JSON.stringify(patch) + ": " + result.stderr);
   }
 });
+
+test("publication validator accounts for each configured source, including failures", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-source-coverage-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  mkdirSync(join(dir, "monitor"));
+  const failed = { ...products[1], sourceId: "failed" };
+  const both = [product, failed];
+  for (const [name, rows, count, ids, diagnostic] of [
+    ["multiple products from one source", products, 1, ["test"], null],
+    ["failed source is represented", both, 2, ["test", "failed"], null],
+    ["missing source count", both, undefined, ["test", "failed"], "sourceCount must be 2"],
+    ["string source count", both, "2", ["test", "failed"], "sourceCount must be 2"],
+    ["undercount", both, 1, ["test", "failed"], "sourceCount must be 2"],
+    ["row count used as source count", products, 2, ["test"], "sourceCount must be 1"],
+    ["source omitted with matching snapshot counters", products, 1, ["test", "missing"], "missing records for configured source: missing"],
+    ["source substituted without changing counts", both, 2, ["test", "missing"], "records for unconfigured source: failed"],
+    ["whitespace row source", [product, { ...failed, sourceId: " " }], 2, ["test", "failed"], "nonempty string sourceId"],
+    ["duplicate config IDs", products, 1, ["test", "test"], "duplicate configured source id: test"],
+    ["blank config ID", products, 1, ["test", ""], "configured source must have a nonempty string id"]
+  ]) {
+    await t.test(name, () => {
+      const data = { schemaVersion: 1, generatedAt: product.fetchedAt, sourceCount: count, products: rows, summary };
+      writeFileSync(join(dir, "data/products.json"), JSON.stringify(data));
+      writeFileSync(join(dir, "monitor/sources.json"), JSON.stringify(ids.map((id) => ({ id }))));
+      const result = spawnSync(process.execPath, [validator, "--check-sources"], { cwd: dir, encoding: "utf8" });
+      assert.ifError(result.error);
+      assert.equal(result.status, diagnostic ? 1 : 0, result.stderr || result.stdout);
+      if (diagnostic) assert.ok(result.stderr.includes(diagnostic), result.stderr);
+    });
+  }
+});

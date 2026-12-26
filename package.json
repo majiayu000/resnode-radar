@@ -20,7 +20,7 @@
     "check": "find . -maxdepth 1 -name '*.js' -print0 | xargs -0 -n1 node --check && find scripts -name '*.mjs' -print0 | xargs -0 -n1 node --check",
     "assets": "node scripts/generate-assets.mjs",
     "monitor": "node scripts/monitor.mjs",
-    "monitor:validate": "node scripts/validate-monitor-data.mjs",
+    "monitor:validate": "node scripts/validate-monitor-data.mjs --check-sources",
     "serve": "python3 -m http.server 4173"
   },
   "dependencies": {

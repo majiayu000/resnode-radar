@@ -17,7 +17,10 @@ if (!payload.products?.length) fail("products must not be empty");
 
 // The dashboard reads these counters directly from the published snapshot.
 const expectedSummary = { total: 0, ...Object.fromEntries([...validStatuses].map((status) => [status, 0])) };
+const representedSources = new Set();
 for (const product of Array.isArray(payload.products) ? payload.products : []) {
+  if (typeof product.sourceId === "string" && product.sourceId.trim()) representedSources.add(product.sourceId);
+  else fail(`product ${product.id ?? "<unknown>"} must have a nonempty string sourceId`);
   expectedSummary.total++;
   if (validStatuses.has(product.status)) expectedSummary[product.status]++;
   for (const field of ["id", "sourceId", "provider", "category", "adapter", "sourceUrl", "fetchedAt", "status", "statusLabel", "evidence"]) {
@@ -43,6 +46,30 @@ for (const product of Array.isArray(payload.products) ? payload.products : []) {
   }
   if (product.status !== "available" && product.status !== "unavailable" && !product.error && !product.evidence) {
     fail(`non-available product ${product.id} must include evidence or error`);
+  }
+}
+
+if (payload.sourceCount !== representedSources.size) {
+  fail(`sourceCount must be ${representedSources.size} to match distinct sources in product records`);
+}
+
+// CI and scheduled publication have the canonical config available. A missing
+// source must leave a blocked/error record rather than disappearing, even if
+// the snapshot's own counters have been adjusted to match the remaining rows.
+if (process.argv.includes("--check-sources")) {
+  const configured = JSON.parse(readFileSync("monitor/sources.json", "utf8"));
+  const expected = new Set();
+  if (!Array.isArray(configured)) fail("monitor/sources.json must contain an array");
+  for (const source of Array.isArray(configured) ? configured : []) {
+    if (typeof source?.id !== "string" || !source.id.trim()) fail("configured source must have a nonempty string id");
+    else if (expected.has(source.id)) fail(`duplicate configured source id: ${source.id}`);
+    else expected.add(source.id);
+  }
+  for (const id of expected) {
+    if (!representedSources.has(id)) fail(`missing records for configured source: ${id}`);
+  }
+  for (const id of representedSources) {
+    if (!expected.has(id)) fail(`records for unconfigured source: ${id}`);
   }
 }
 
