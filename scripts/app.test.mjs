@@ -464,6 +464,53 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(sourceOnly.querySelectorAll("a").length, 1, "don't repeat the primary source link");
     assert.equal(sourceOnly.querySelector("details"), null, "don't offer an empty disclosure");
   });
+  await t.test("older LisaHost snapshots expose the recorded monthly quota and NAT port allowance", async () => {
+    const sample = { ...payload.products[0], provider: "LisaHost", adapter: "whmcs_group",
+      bandwidth: "100Mbps / 1 IPv4", raw: { features: { 带宽: "100Mbps", IP: "1 IPv4" } } };
+    const plan = (id, features, overrides = {}) => ({
+      ...sample, id, name: id, raw: { features: { ...sample.raw.features, ...features } }, ...overrides
+    });
+    const products = [
+      plan("Capped", { 月流量: "3000GB" }),
+      plan("Unlimited", { 月流量: "不限" }),
+      plan("NAT port allowance", { 流量: "100GB", IP: "共享1 IPv4", NAT端口: "2 TCP/UDP" }, { bandwidth: "100Mbps / 100GB / 共享1 IPv4" }),
+      plan("Both fields", { 月流量: "500GB", NAT端口: "6 TCP/UDP" }),
+      plan("Partial update", { 月流量: "500GB", NAT端口: "6 TCP/UDP" }, { bandwidth: "100Mbps / 月流量 500GB / 1 IPv4" }),
+      plan("Current projection", { 月流量: "500GB", NAT端口: "6 TCP/UDP" }, { bandwidth: "100Mbps / 月流量 500GB / 1 IPv4 / NAT端口 6 TCP/UDP" }),
+      plan("Different field", { 月流量: "3000GB", NAT端口: "2 TCP/UDP" }, { bandwidth: "An existing network description" }),
+      plan("Absent fields", {}),
+      plan("Other provider", { 月流量: "3000GB" }, { provider: "Other provider" }),
+      plan("Other adapter", { 月流量: "3000GB" }, { adapter: "other" })
+    ];
+    const expected = new Map([
+      ["Capped", "100Mbps / 月流量 3000GB / 1 IPv4"],
+      ["Unlimited", "100Mbps / 月流量 不限 / 1 IPv4"],
+      ["NAT port allowance", "100Mbps / 100GB / 共享1 IPv4 / NAT端口 2 TCP/UDP"],
+      ["Both fields", "100Mbps / 月流量 500GB / 1 IPv4 / NAT端口 6 TCP/UDP"],
+      ["Partial update", "100Mbps / 月流量 500GB / 1 IPv4 / NAT端口 6 TCP/UDP"],
+      ["Current projection", "100Mbps / 月流量 500GB / 1 IPv4 / NAT端口 6 TCP/UDP"],
+      ["Different field", "An existing network description"],
+      ["Absent fields", "100Mbps / 1 IPv4"],
+      ["Other provider", "100Mbps / 1 IPv4"],
+      ["Other adapter", "100Mbps / 1 IPv4"]
+    ]);
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products, summary: { total: products.length, available: products.length } });
+    const table = page.document.querySelectorAll("[data-products] tr[data-key]");
+    assert.equal(table.length, expected.size);
+    for (const row of table) {
+      assert.equal(row.querySelector(".spec-bw").textContent, expected.get(row.querySelector(".prov-sub").textContent));
+    }
+    const network = (card) => card.querySelectorAll("dt").find((dt) => dt.textContent === "流量").nextElementSibling.textContent;
+    const mobile = page.document.querySelectorAll("[data-mobile-products] article");
+    assert.equal(mobile.length, expected.size);
+    for (const card of mobile) assert.equal(network(card), expected.get(card.querySelector("h3").textContent));
+    page.document.querySelectorAll("[data-products] [data-select]").forEach((input) => page.check(input));
+    page.click("[data-open-compare]");
+    const compared = page.document.querySelectorAll("[data-compare-grid] article");
+    assert.equal(compared.length, expected.size);
+    for (const card of compared) assert.equal(network(card), expected.get(card.querySelector("p").textContent));
+  });
   await t.test("older YINNET snapshots show the recorded memory, disk, and link speed", async () => {
     const sample = {
       ...payload.products[0], provider: "YINNET", adapter: "lagom_product_list",
