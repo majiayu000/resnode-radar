@@ -676,6 +676,44 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.match(page.text("[data-products]"), /Other plan/);
   });
 
+  // Exercise the actual detail toggle, mobile cards and comparison dialog.
+  const refundCases = [
+    ["A", "特殊产品，仅退网站余额", "特殊产品，仅退网站余额"],
+    ["B", "特殊产品，无", "特殊产品，无"],
+    ["C", "48 小时内，仅限 A & B", "48 小时内，仅限 A & B"],
+    ["D", null, "本条记录未收录"],
+    ["E", { label: "未核实" }, "本条记录未收录"]
+  ];
+  const refundProducts = refundCases.map(([id, terms]) => ({
+    ...payload.products[0], id, name: id,
+    raw: terms === null ? undefined : { features: { 退款: terms } }
+  }));
+  for (const view of ["desktop details", "mobile cards", "comparison"]) {
+    await t.test(`refund terms stay attached to their own plan in ${view}`, async () => {
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, products: refundProducts,
+        summary: { total: refundProducts.length, available: refundProducts.length } });
+      let cards;
+      if (view === "desktop details") {
+        for (const [id] of refundCases) page.clickInTable(`[aria-label="${id}的产品详情"]`);
+        cards = page.document.querySelectorAll(".row-detail");
+      } else if (view === "mobile cards") {
+        cards = page.document.querySelectorAll(".mobile-product-card");
+      } else {
+        for (const box of page.document.querySelectorAll("[data-mobile-products] input[data-select]")) page.check(box);
+        page.click("[data-open-compare]");
+        cards = page.document.querySelectorAll(".compare-card");
+      }
+      assert.equal(cards.length, refundProducts.length);
+      for (const card of cards) {
+        const cells = new Map(card.querySelectorAll("dt").map((dt) => [dt.textContent, dt.nextElementSibling.textContent]));
+        const id = cells.get("产品") ?? card.querySelector(view === "comparison" ? "p" : "h3").textContent;
+        assert.equal(cells.get("退款条款（来源记录）"), refundCases.find(([key]) => key === id)[2], id);
+      }
+      if (view === "comparison") page.document.querySelector("[data-compare-dialog]").close();
+    });
+  }
+
   const compareProducts = ["Old A", "Old B"].map(name => ({ ...payload.products[0], name, id: name }));
   const comparePayload = { ...payload, summary: { ...payload.summary, total: 2, available: 2 }, products: compareProducts };
   for (const kind of ["success", "http"]) {
