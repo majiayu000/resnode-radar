@@ -71,6 +71,10 @@ function stockState(text) {
   for (const match of text.matchAll(stockPattern)) {
     if (match[1] == null) return { status: "unavailable", label: match[0], count: 0 };
 
+    // “IPv6 可用” describes a network feature, not six available plans.
+    // Skip quantities embedded in identifiers and keep looking for stock evidence.
+    if (/\w/.test(text.charAt(match.index - 1))) continue;
+
     // Validate the whole token: matching just the last digits turns 1,000 into zero.
     const digits = match[1].replaceAll("，", ",");
     if (!/^\+?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(digits)) continue;
