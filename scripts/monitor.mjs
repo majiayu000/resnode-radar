@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
+import { mentionsBlockedFetch } from "../evidence.js";
 import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
@@ -84,7 +85,7 @@ function evidenceLevel(product) {
   if (isSnapshot) {
     return { value: "snapshot", label: "第三方快照", className: "is-snapshot", rank: 4 };
   }
-  if (product.status === "blocked" || /blocked|被阻断|403|429|official direct fetch blocked/i.test(evidence)) {
+  if (product.status === "blocked" || mentionsBlockedFetch(evidence)) {
     return { value: "blocked", label: "直连受阻", className: "is-blocked", rank: 5 };
   }
   if (product.status === "available" && product.orderUrl) {
