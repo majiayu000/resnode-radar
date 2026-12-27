@@ -451,3 +451,26 @@ test("ZLIDC support warnings require evidence from the individual product card",
   assert.equal(rows.get("Catalog only").status, "unknown");
   assert.equal(rows.get("Catalog only").orderUrl, null);
 });
+
+for (const adapter of ["whmcs_group", "zlidc_product_wrap"]) {
+  test(`${adapter} keeps catalog-card positions separate from real checkout PIDs`, () => {
+    const catalog = "https://example.invalid/billing/catalog";
+    const cards = [
+      ["Catalog only", ""],
+      ["Real PID 1", '<a href="cart.php?a=add&amp;pid=1">Order</a>'],
+      ["Generic cart", '<a href="cart.php?a=add">Order</a>'],
+      ["Real PID 42", '<a href="cart.php?a=add&amp;pid=">Choose</a><a href="cart.php?pid=42&amp;a=add">Order</a>']
+    ].map(([name, links]) => adapter === "whmcs_group"
+      ? `<div class="card"><h4>${name}</h4>${links}</div>`
+      : `<div class="product-wrap-box"><h3 class="product-wrap-title">${name}</h3>${links}</div>`);
+    const body = `<div id="products">${cards.join("")}</div>`;
+    const { products } = runMonitor({ [catalog]: { body } }, { id: "fixture", url: catalog, adapter }, { validate: true });
+    const rows = Object.fromEntries(products.map((row) => [row.name, [row.id, row.raw.pid, row.status, row.orderUrl]]));
+    assert.deepEqual(rows, {
+      "Catalog only": ["fixture-idx-1", null, "unknown", null],
+      "Real PID 1": ["fixture-pid-1", "1", "available", "https://example.invalid/billing/cart.php?a=add&pid=1"],
+      "Generic cart": ["fixture-idx-3", null, "unknown", null],
+      "Real PID 42": ["fixture-pid-42", "42", "available", "https://example.invalid/billing/cart.php?pid=42&a=add"]
+    });
+  });
+}

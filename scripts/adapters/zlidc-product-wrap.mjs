@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import { whmcsCheckout } from "./whmcs-checkout.mjs";
 
 function zlidcFeatureMap(card, cleanText) {
   const out = {};
@@ -12,7 +13,7 @@ function zlidcFeatureMap(card, cleanText) {
 }
 
 export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers) {
-  const { absoluteUrl, cleanText, parsePriceValue, manualConfirmationPattern } = helpers;
+  const { cleanText, parsePriceValue, manualConfirmationPattern } = helpers;
   const root = parse(fetchResult.html);
   const cards = root.querySelectorAll(".product-wrap-box");
   if (cards.length === 0) throw new Error("ZLIDC product-wrap cards not found");
@@ -20,9 +21,7 @@ export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers)
   return cards.map((card, index) => {
     const name = cleanText(card.querySelector(".product-wrap-title")?.text);
     const price = cleanText(card.querySelector(".product-wrap-price")?.text);
-    const order = card.querySelector('a[href*="cart.php?a=add"]');
-    const orderUrl = absoluteUrl(fetchResult.finalUrl ?? source.url, order?.getAttribute("href"));
-    const pid = orderUrl ? new URL(orderUrl).searchParams.get("pid") : String(index + 1);
+    const { id, pid, orderUrl } = whmcsCheckout(card, fetchResult.finalUrl || source.url, source.id, index);
     const features = zlidcFeatureMap(card, cleanText);
     const hardware = features["Configuration(Only Linux)"] ?? features.Configuration ?? null;
     const bandwidth = features.Bandwidth ?? null;
@@ -32,7 +31,7 @@ export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers)
     const confirmationLine = card.structuredText.split("\n").map(cleanText).find((line) => manualConfirmationPattern.test(line));
 
     return {
-      id: `${source.id}-pid-${pid}`,
+      id,
       sourceId: source.id,
       provider: source.provider,
       category: source.category,

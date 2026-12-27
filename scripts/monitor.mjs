@@ -7,6 +7,7 @@ import { mentionsBlockedFetch } from "../evidence.js";
 import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
+import { whmcsCheckout } from "./adapters/whmcs-checkout.mjs";
 
 const sources = JSON.parse(readFileSync("monitor/sources.json", "utf8"));
 const generatedAt = new Date().toISOString();
@@ -339,20 +340,17 @@ function parseWhmcsGroup(source, fetchResult) {
     const name = cleanText(card.querySelector("h4")?.text);
     const priceCore = cleanText(card.querySelector(".price-cls")?.text);
     const period = cleanText(card.querySelector(".text-small.text-muted")?.text);
-    const order = card.querySelector('a[href*="cart.php?a=add"]');
-    const orderUrl = absoluteUrl(fetchResult.finalUrl || source.url, order?.getAttribute("href"));
-    const pid = orderUrl ? new URL(orderUrl).searchParams.get("pid") : String(index + 1);
+    const { id, pid, orderUrl, orderText } = whmcsCheckout(card, fetchResult.finalUrl || source.url, source.id, index);
     const features = featureMap(card);
     const hardware = cleanText([features.CPU, features["内存"], features["硬盘"]].filter(Boolean).join(" / "));
     const monthlyTraffic = features["月流量"] ? `月流量 ${features["月流量"]}` : null;
     const natPorts = features["NAT端口"] ? `NAT端口 ${features["NAT端口"]}` : null;
     const bandwidth = cleanText([features["带宽"], features["流量"], monthlyTraffic, features.IP, natPorts].filter(Boolean).join(" / "));
     const description = cleanText(card.querySelector("p")?.text);
-    const orderText = cleanText(order?.text);
     const price = priceCore ? `${priceCore}${period ? `/${period}` : ""}` : null;
 
     return baseRecord(source, fetchResult, {
-      id: `${source.id}-pid-${pid}`,
+      id,
       name,
       region: source.regionHint ?? null,
       route: source.routeHint ?? null,
@@ -365,7 +363,7 @@ function parseWhmcsGroup(source, fetchResult) {
       statusLabel: orderUrl ? "可订购" : "未知",
       stockCount: null,
       orderUrl,
-      evidence: orderUrl ? `WHMCS order link found; pid=${pid}; button=${orderText}` : "WHMCS product card found without order link",
+      evidence: orderUrl ? `WHMCS order link found; pid=${pid}; button=${cleanText(orderText)}` : "WHMCS product card found without order link",
       raw: {
         pid,
         features,
@@ -885,7 +883,7 @@ async function monitorSource(source) {
     if (source.adapter === "vircs_inertia_product") return parseVircs(source, fetchResult);
     if (source.adapter === "whmcs_group") return parseWhmcsGroup(source, fetchResult);
     if (source.adapter === "zlidc_product_wrap") {
-      return parseZlidcProductWrap(source, fetchResult, generatedAt, { absoluteUrl, cleanText, parsePriceValue, manualConfirmationPattern });
+      return parseZlidcProductWrap(source, fetchResult, generatedAt, { cleanText, parsePriceValue, manualConfirmationPattern });
     }
     if (source.adapter === "lagom_product_list") {
       return parseLagomProductList(source, fetchResult, generatedAt, { absoluteUrl, cleanText, nodeLines, parsePriceValue });
