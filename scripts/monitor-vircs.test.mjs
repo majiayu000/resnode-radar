@@ -39,25 +39,26 @@ globalThis.fetch = async (input, options, redirects = 0) => {
 };
 `;
 
-function runMonitor(routes, overrides = {}) {
+function runMonitor(routes, overrides = {}, peers = []) {
   const dir = mkdtempSync(join(tmpdir(), "resnode-vircs-test-"));
   try {
     mkdirSync(join(dir, "monitor"));
-    writeFileSync(join(dir, "monitor/sources.json"), JSON.stringify([{
+    const source = {
       id: "offline-vircs",
       provider: "VIRCS",
       category: "home",
       adapter: "vircs_inertia_product",
       url: sourceUrl,
       ...overrides
-    }]));
+    };
+    writeFileSync(join(dir, "monitor/sources.json"), JSON.stringify([source, ...peers.map((peer) => ({ ...source, ...peer }))]));
     writeFileSync(join(dir, "routes.json"), JSON.stringify(routes));
     writeFileSync(join(dir, "mock-fetch.mjs"), mockFetch);
     execFileSync(process.execPath, ["--import", join(dir, "mock-fetch.mjs"), monitorPath], {
       cwd: dir,
       env: { ...process.env, MONITOR_FETCH_RETRIES: "0", MONITOR_CONCURRENCY: "1" }
     });
-    execFileSync(process.execPath, [validatorPath], { cwd: dir });
+    execFileSync(process.execPath, [validatorPath, "--check-sources"], { cwd: dir });
     return {
       payload: JSON.parse(readFileSync(join(dir, "data/products.json"), "utf8")),
       calls: JSON.parse(readFileSync(join(dir, "calls.json"), "utf8"))
@@ -128,6 +129,30 @@ for (const available of [0, 3, "0", "3"]) {
     assert.equal(record.httpStatus, 200);
   });
 }
+
+test("an unsafe VIRCS count cannot block publication of a healthy sibling", () => {
+  const sources = ["unsafe-number", "unsafe-text", "healthy"].map((id) => ({
+    id, url: `https://fixture.invalid/products/${id}`
+  }));
+  const counts = [Number.MAX_SAFE_INTEGER + 1, "9007199254740993", Number.MAX_SAFE_INTEGER];
+  const routes = Object.fromEntries(sources.map(({ url }, i) => [
+    url, { body: productHtml({ data: product, available: counts[i] }) }
+  ]));
+  const { payload } = runMonitor(routes, sources[0], sources.slice(1));
+  assert.deepEqual(payload.summary, { total: 3, available: 1, unavailable: 0, unknown: 0, blocked: 0, error: 2 });
+  const bySource = new Map(payload.products.map((row) => [row.sourceId, row]));
+  for (const { id, url } of sources.slice(0, 2)) {
+    const row = bySource.get(id);
+    assert.equal(row.status, "error");
+    assert.equal(row.stockCount, null);
+    assert.equal(row.evidenceLevel.value, "error");
+    assert.match(row.evidence, /available/i);
+    assert.equal(row.httpStatus, 200);
+    assert.equal(row.finalUrl, url);
+  }
+  assert.equal(bySource.get("healthy").status, "available");
+  assert.equal(bySource.get("healthy").stockCount, Number.MAX_SAFE_INTEGER);
+});
 
 test("VIRCS anti-bot, HTTP, transport and parse failures preserve null inventory", () => {
   for (const [route, status] of [

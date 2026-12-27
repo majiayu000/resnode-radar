@@ -301,7 +301,8 @@ function parseVircs(source, fetchResult) {
   const name = cleanText(product.name);
   if (typeof product.name !== "string" || !name) throw new Error("VIRCS product name missing or empty");
   const available = Number(data.available);
-  if (!["number", "string"].includes(typeof data.available) || !cleanText(data.available) || !Number.isInteger(available) || available < 0) {
+  // Reject imprecise counts here so only this source fails, not the published snapshot.
+  if (!["number", "string"].includes(typeof data.available) || !cleanText(data.available) || !Number.isSafeInteger(available) || available < 0) {
     throw new Error("VIRCS props.data.available missing or invalid");
   }
 
