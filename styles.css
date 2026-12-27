@@ -206,9 +206,7 @@ button {
   align-self: start;
   height: 100vh;
   padding: 26px 20px;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--surface);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -292,7 +290,7 @@ button {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .cats {
@@ -360,7 +358,7 @@ button {
   padding: 1px 8px;
   border-radius: var(--pill);
   background: var(--line);
-  color: var(--muted);
+  color: var(--text);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -368,7 +366,7 @@ button {
 }
 
 .cat.is-active b {
-  background: #fff;
+  background: var(--surface);
   color: var(--accent-ink);
 }
 
@@ -1512,13 +1510,13 @@ tr.is-open td {
 }
 
 .compare-dock button[data-clear-compare] {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--surface-2);
   border-color: rgba(79, 70, 229, 0.22);
   color: var(--accent-ink);
 }
 
 .compare-dock button[data-clear-compare]:hover {
-  background: #fff;
+  background: var(--surface);
 }
 
 /* ===== 工具 ===== */
