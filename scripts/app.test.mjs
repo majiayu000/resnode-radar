@@ -126,6 +126,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.match(page.text("[data-mobile-products]"), /加载监控数据中/);
     assert.ok(!page.document.querySelector("[data-monitor-status]").classList.contains("has-warning"));
     assert.ok(page.document.querySelector(".skel-row"));
+    assert.equal(page.text("[data-result-count]"), "加载中…");
   };
   const assertSuccess = () => {
     page.finishAnimations();
@@ -138,6 +139,16 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
   };
   await import("../app.js");
   await t.test("initial pending request shows loading", assertLoading);
+  await t.test("inventory controls keep the loading state until the first snapshot arrives", () => {
+    page.change("[data-sort]", "price");
+    assertLoading();
+    page.click('[data-category="home"]');
+    assertLoading();
+    page.click("[data-filter-reset]");
+    assertLoading();
+    page.click('[data-category="all"]');
+    page.change("[data-sort]", "recommend");
+  });
   for (const kind of ["network", "json"]) {
     await settle(kind);
     await t.test(`${kind} failure is site data unavailable, not zero inventory`, () => assertUnavailable(page));
