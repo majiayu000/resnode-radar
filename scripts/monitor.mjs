@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
-import { isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
+import { hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
 import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
@@ -73,7 +73,7 @@ function evidenceLevel(product) {
   const stockCount = numericStockCount(product);
   const hasPreciseStock = stockCount !== null;
 
-  if (product.status === "error" || /\berror\b|抓取失败|fetch failed|timeout/i.test(evidence)) {
+  if (hasFetchError(product)) {
     return { value: "error", label: "抓取失败", className: "is-error", rank: 6 };
   }
   if (product.status === "unavailable" || stockCount === 0) {

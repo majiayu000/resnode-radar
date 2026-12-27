@@ -9,3 +9,12 @@ export function isReaderSnapshot(product) {
   if (strategy != null) return strategy === "reader_snapshot";
   return /^AaITR reader_snapshot parsed\b/.test(product.evidence ?? "");
 }
+
+// Product descriptions and hardware specs (for example, "error-correcting
+// memory") are not monitor diagnostics. Older unknown rows may lack a
+// structured failure status but still carry the diagnostic in evidence.
+export function hasFetchError(product) {
+  return product.status === "error" ||
+    ((product.status == null || product.status === "unknown") &&
+      /\berror\b|抓取失败|fetch failed|timeout/i.test(product.evidence ?? ""));
+}
