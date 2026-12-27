@@ -269,7 +269,7 @@ test("Lagom inventory reads the entire grouped stock count, not its trailing dig
 
 test("Lagom prices retain the quoted billing cycle without borrowing transfer periods", () => {
   const cases = [
-    ["Inline", '<span class="price-amount">起 $10.00 USD 月繳</span>', "$10.00 USD/月繳"],
+    ["Inline", '<span class="price-amount">起 $10.00 USD 月繳</span>', "起 $10.00 USD/月繳"],
     ["Annual", '<span class="price-amount">$10.00 USD / Annually</span>', "$10.00 USD/Annually"],
     ["Separate", '<div class="price-amount">$10.00 USD</div><div>月缴</div>', "$10.00 USD/月缴"],
     ["Traffic", '<div class="price-amount">$10.00 USD</div><div>每月流量：1TB</div>', "$10.00 USD"],
@@ -349,4 +349,23 @@ test("Lagom availability of IPv4 or IPv6 is not a plan stock count", () => {
     Linked: ["available", null, "official-order"]
   });
   assert.deepEqual([summary.available, summary.unavailable, summary.unknown], [2, 1, 1]);
+});
+
+test("Lagom price labels distinguish advertised starting prices from fixed quotes", () => {
+  const cases = [
+    ["Prefix", '<div>起 <span class="price-amount">$10.00 USD</span> 月繳</div>', "起 $10.00 USD/月繳"],
+    ["English", '<div>Starting at $10.00 USD</div><div class="price-cycle">Monthly</div>', "Starting at $10.00 USD/Monthly"],
+    ["Suffix", '<div class="price-amount">￥10.00 起/月</div>', "￥10.00 起/月"],
+    ["Exact", '<div>配置从低到高</div><div class="price-amount">$10.00 USD</div><div>Monthly</div>', "$10.00 USD/Monthly"],
+    ["Unrelated", '<p>Bandwidth starts from 1 Gbps</p><div class="price-amount">$10.00 USD</div>', "$10.00 USD"]
+  ];
+  const { products } = runMonitor(cases.map(([name, markup]) =>
+    `<div class="product"><h3>${name}</h3>${markup}</div>`
+  ).join(""));
+  assert.equal(products.length, cases.length);
+  for (const [name, , expected] of cases) {
+    const product = products.find((row) => row.name === name);
+    assert.equal(product.price, expected, name);
+    assert.equal(product.priceValue, 10, name);
+  }
 });

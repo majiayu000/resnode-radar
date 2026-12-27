@@ -23,16 +23,23 @@ function extractPrice(card, text, cleanText) {
 // next line. A monthly transfer allowance is not a price's billing period.
 const standaloneCycle = /^(?:\/\s*)?(每[月季年]|(?:半年|[月季年])(?:[缴繳付])?|monthly|quarterly|semi[- ]?annually|annually|yearly)$/i;
 
-function extractPeriod(card, lines, price, cleanText) {
-  const fromNode = cleanText(card.querySelector(".price-cycle, .cycle, .billing-cycle")?.text);
-  if (fromNode) return fromNode;
+function quotedPrice(card, lines, price, cleanText) {
+  const explicitCycle = cleanText(card.querySelector(".price-cycle, .cycle, .billing-cycle")?.text);
   for (const [index, line] of lines.entries()) {
     const amount = line.match(pricePattern);
     if (!amount || cleanText(amount[0]) !== price) continue;
-    const suffix = line.slice(amount.index + amount[0].length).trim();
-    return (suffix || lines[index + 1] || "").match(standaloneCycle)?.[1] ?? "";
+    // A starting price is a lower bound, not a fixed quote. Require the
+    // qualifier to touch the quoted amount on its own price line.
+    const before = line.slice(0, amount.index).trimEnd();
+    const prefix = before.match(/(?:^|\s)(起[价價]?|starting (?:at|from)|from)\s*[:：]?$/i)?.[1];
+    const after = line.slice(amount.index + amount[0].length).trim();
+    const suffix = after.match(/^起(?:售)?(?=\s|\/|$)/)?.[0];
+    const label = [prefix, price, suffix].filter(Boolean).join(" ");
+    const rest = after.slice(suffix?.length ?? 0).trim();
+    const period = explicitCycle || (rest || lines[index + 1] || "").match(standaloneCycle)?.[1] || "";
+    return { label, period };
   }
-  return "";
+  return { label: price, period: explicitCycle };
 }
 
 function lagomFeatureMap(card, lines, cleanText) {
@@ -131,7 +138,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
     const price = extractPrice(card, text, cleanText);
     if (!name || !price || /购买建议|精选|ZoroCare/i.test(name)) return;
 
-    const period = extractPeriod(card, lines, price, cleanText);
+    const { label: priceLabel, period } = quotedPrice(card, lines, price, cleanText);
     const features = lagomFeatureMap(card, lines, cleanText);
     const orderUrl = orderLink(card, fetchResult.finalUrl ?? source.url, absoluteUrl, cleanText);
     const stock = stockState(text);
@@ -171,7 +178,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
       note: source.note ?? cleanText(noteLines.join(" / ")),
       hardware,
       bandwidth,
-      price: period ? `${price}/${period}` : price,
+      price: period ? `${priceLabel}/${period}` : priceLabel,
       priceValue: parsePriceValue(price),
       status,
       statusLabel,
