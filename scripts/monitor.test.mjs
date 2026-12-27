@@ -205,6 +205,58 @@ test("Reader requests keep the separate third-party acquisition path", () => {
   assert.equal(products[0].raw.attempts.at(-1).outcome, "http_error");
 });
 
+const readerUrlForSource = `https://r.jina.ai/${sourceUrl}`;
+const noCards = { body: "No product cards" };
+const challenge = { body: "Cloudflare Ray ID" };
+const readerEnabled = { readerSnapshot: { enabled: true, urls: [sourceUrl] } };
+const fallbackUrl = "https://www.aaitr.com/store/secondary";
+
+for (const [label, routes, extra, status, officialUrl, httpStatus, outcomes] of [
+  ["Reader alone returns a challenge", { [sourceUrl]: noCards, [readerUrlForSource]: challenge },
+    {}, "error", sourceUrl, 200, ["parse_error", "blocked"]],
+  ["catalog transport fails before a Reader challenge", { [sourceUrl]: { error: "fixture transport failure" }, [readerUrlForSource]: challenge },
+    {}, "error", sourceUrl, null, ["error", "blocked"]],
+  ["only discovery returns a challenge", { [sourceUrl]: noCards, [sitemapUrl]: challenge, [readerUrlForSource]: { status: 503 } },
+    { discoveryUrls: [sitemapUrl] }, "error", sourceUrl, 200, ["parse_error", "blocked", "http_error"]],
+  ["official catalog challenge precedes other responses", { [sourceUrl]: { status: 403, ...challenge },
+    [fallbackUrl]: noCards, [readerUrlForSource]: { status: 503 } },
+    { fallbackUrls: [fallbackUrl] }, "blocked", sourceUrl, 403, ["blocked", "parse_error", "http_error"]],
+  ["last completed catalog response supplies the error", { [sourceUrl]: noCards,
+    [fallbackUrl]: { status: 502 }, [readerUrlForSource]: { status: 503 } },
+    { fallbackUrls: [fallbackUrl] }, "error", fallbackUrl, 502, ["parse_error", "http_error", "http_error"]]
+]) {
+  test(`AaITR terminal failure: ${label}`, () => {
+    const { products: [row], calls } = runMonitor(routes, { ...readerEnabled, ...extra }, { validate: true });
+    assert.deepEqual(calls.map((call) => call.url), Object.keys(routes));
+    assert.deepEqual(row.raw.attempts.map((attempt) => attempt.outcome), outcomes);
+    assert.equal(row.status, status);
+    assert.equal(row.evidenceLevel.value, status);
+    assert.equal(row.riskTags.some((tag) => tag.value === "direct-blocked"), status === "blocked");
+    assert.deepEqual([row.finalUrl, row.httpStatus], [officialUrl, httpStatus]);
+    if (httpStatus != null) {
+      const observed = row.raw.attempts.find((attempt) => attempt.finalUrl === officialUrl && attempt.httpStatus === httpStatus);
+      assert.equal(row.fetchedAt, observed.fetchedAt);
+    }
+  });
+}
+
+for (const [label, official, discovery, directBlocked] of [
+  ["discovery alone was blocked", noCards, challenge, false],
+  ["the official catalog was blocked", { status: 403, ...challenge }, { body: "No links" }, true]
+]) {
+  test(`successful Reader product: ${label}`, () => {
+    const { products: [row] } = runMonitor({
+      [sourceUrl]: official, [sitemapUrl]: discovery,
+      [readerUrlForSource]: { body: "Markdown Content:\nOffline plan Plenty in Stock" }
+    }, { ...readerEnabled, discoveryUrls: [sitemapUrl] }, { validate: true });
+    assert.equal(row.raw.strategy, "reader_snapshot");
+    assert.equal(row.evidenceLevel.value, "snapshot");
+    assert.equal(row.riskTags.some((tag) => tag.value === "direct-blocked"), directBlocked);
+    assert.equal(row.raw.attempts.find((attempt) => attempt.outcome === "blocked").strategy,
+      directBlocked ? "direct_http" : "discovery");
+  });
+}
+
 test("other provider adapters keep automatic redirects", () => {
   const finalUrl = "https://other-provider.com/catalog";
   const { products, calls } = runMonitor({
