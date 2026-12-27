@@ -336,7 +336,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     });
     assert.equal(page.text("[data-monitor-status]"), "监控有异常源");
     assert.equal(page.text("[data-monitor-summary]"), "直连受阻 0 条 · 抓取失败 1 条");
-    assert.equal(page.text("[data-evidence-summary]"), "精确库存 1 条 · 官方订购入口 1 条 · 第三方快照 1 条 · 待核验 0 条");
+    assert.equal(page.text("[data-evidence-summary]"), "精确库存 1 条 · 官方订购入口 1 条 · 第三方快照 1 条 · 抓取失败 1 条");
     assert.equal(page.text("[data-trust-age]"), "刚刚更新");
     assert.equal(page.text("[data-trust-freshness]"), "已发布快照");
     const rowBadges = [...page.document.querySelectorAll("[data-products] .chip-evidence")].map((node) => node.textContent.trim());
@@ -350,10 +350,40 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     ];
     page.click("[data-refresh]");
     await settle("success", { ...payload, products, summary: { ...payload.summary, total: 2, unknown: 1 } });
-    assert.equal(page.text("[data-evidence-summary]"), "精确库存 0 条 · 官方订购入口 1 条 · 第三方快照 0 条 · 待核验 1 条");
+    assert.equal(page.text("[data-evidence-summary]"), "官方订购入口 1 条 · 待核验 1 条");
     for (const view of ["[data-products]", "[data-mobile-products]"]) {
       const labels = [...page.document.querySelectorAll(`${view} .chip-evidence`)].map((node) => node.textContent.trim());
       assert.deepEqual(labels.sort(), ["官方订购入口", "证据待核验"].sort());
+    }
+  });
+  await t.test("the evidence summary accounts for every row badge, even on an entirely unavailable snapshot", async () => {
+    const rows = [
+      ["stock-count", "精确库存", "available"], ["official-order", "官方订购入口", "available"],
+      ["snapshot", "第三方快照", "available"], ["unverified", "待核验", "unknown"],
+      ["unavailable", "不可订购", "unavailable"], ["unavailable", "不可订购", "unavailable"],
+      ["blocked", "直连受阻", "blocked"], ["error", "抓取失败", "error"]
+    ];
+    for (const fixture of [rows, rows.filter(([level]) => level === "unavailable")]) {
+      const products = fixture.map(([value, label, status], i) => ({
+        ...payload.products[0], id: `evidence-${i}`, status,
+        stockCount: value === "stock-count" ? 3 : value === "unavailable" ? 0 : null,
+        orderUrl: value === "official-order" ? "https://example.invalid/order" : null,
+        evidenceLevel: { value, label, className: "is-test" }
+      }));
+      const summary = { total: products.length, available: 0, unknown: 0, unavailable: 0, blocked: 0, error: 0 };
+      for (const { status } of products) summary[status]++;
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, products, summary });
+      const evidence = page.text("[data-evidence-summary]").split(" · ").sort();
+      for (const view of ["[data-products]", "[data-mobile-products]"]) {
+        const counts = new Map();
+        for (const badge of page.document.querySelectorAll(`${view} .chip-evidence`)) {
+          const label = badge.textContent.trim();
+          counts.set(label, (counts.get(label) ?? 0) + 1);
+        }
+        assert.equal([...counts.values()].reduce((a, b) => a + b, 0), products.length, view);
+        assert.deepEqual(evidence, [...counts].map(([label, count]) => `${label} ${count} 条`).sort(), view);
+      }
     }
   });
   await t.test("inventory actions link to the destination named on desktop and mobile", async () => {

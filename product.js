@@ -168,7 +168,11 @@ export function stableCompare(a, b) {
   return a._stableKey.localeCompare(b._stableKey, "zh-CN");
 }
 
-const evidenceLevels = new Set(["stock-count", "official-order", "snapshot", "unavailable", "blocked", "error", "unverified"]);
+// Count by the normalized level, not its display label (e.g. "精确库存 3").
+export const evidenceSummaryLabels = new Map([
+  ["stock-count", "精确库存"], ["official-order", "官方订购入口"], ["snapshot", "第三方快照"],
+  ["unavailable", "不可订购"], ["blocked", "直连受阻"], ["error", "抓取失败"], ["unverified", "待核验"]
+]);
 
 export function normalizeProduct(product, index) {
   // Earlier snapshots duplicated the Reader's catalog source into orderUrl.
@@ -187,7 +191,7 @@ export function normalizeProduct(product, index) {
     _searchText: searchableText(product)
   };
   const evidence = product.evidenceLevel;
-  normalized._evidenceBadge = evidenceLevels.has(evidence?.value)
+  normalized._evidenceBadge = evidenceSummaryLabels.has(evidence?.value)
     && typeof evidence.label === "string" && evidence.label.trim()
     && typeof evidence.className === "string" && evidence.className.trim()
     ? evidence
