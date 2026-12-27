@@ -197,6 +197,32 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       assertUnavailable(page);
     });
   }
+  const onlyError = { ...payload.products[0], status: "error", stockCount: null, orderUrl: null };
+  for (const [name, sample] of [
+    ["impossible 200% orderability", { ...payload, summary: { ...payload.summary, available: 2 } }],
+    ["swapped status buckets with the correct total", { ...payload, products: [onlyError] }],
+    ["missing nonzero bucket", { ...payload, summary: { ...payload.summary, available: undefined } }],
+    ["numeric string bucket", { ...payload, summary: { ...payload.summary, blocked: "0" } }],
+    ["unexpected row status", { ...payload, products: [{ ...payload.products[0], status: "retired" }] }],
+    ["inflated source count", { ...payload, sourceCount: 2 }],
+    ["unidentified source", { ...payload, products: [{ ...payload.products[0], sourceId: " " }] }]
+  ]) {
+    await t.test(`rejects ${name} before drawing inventory or its health indicators`, async () => {
+      page.click("[data-refresh]");
+      await settle("success", sample);
+      page.finishAnimations();
+      assertUnavailable(page);
+    });
+  }
+  await t.test("multiple rows share one source and omitted zero buckets in older summaries stay readable", async () => {
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products: [payload.products[0], { ...onlyError, id: "second" }], summary: { total: 2, available: 1, error: 1 } });
+    page.finishAnimations();
+    assert.equal(page.text("[data-stat-sources]"), "1");
+    assert.equal(page.text("[data-stat-total]"), "2");
+    assert.equal(page.text("[data-ring-pct]"), "50%");
+    assert.equal(page.text("[data-monitor-status]"), "监控有异常源");
+  });
   page.click("[data-refresh]");
   await settle("success");
   await t.test("a complete snapshot recovers after incomplete JSON", assertSuccess);
@@ -399,9 +425,9 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       { status: "unknown", orderUrl, finalUrl, label: "查看源", href: finalUrl }
     ];
     for (const { label, href, ...fields } of cases) {
-      const product = { id: "synthetic", provider: "Synthetic", name: "Test plan", ...fields };
+      const product = { id: "synthetic", sourceId: "test", provider: "Synthetic", name: "Test plan", ...fields };
       page.click("[data-refresh]");
-      await settle("success", { ...payload, products: [product] });
+      await settle("success", { ...payload, products: [product], summary: { total: 1, [fields.status]: 1 } });
       for (const view of ["[data-products]", "[data-mobile-products]"]) {
         const link = page.document.querySelector(`${view} a.link`);
         assert.equal(link.textContent.trim(), label);

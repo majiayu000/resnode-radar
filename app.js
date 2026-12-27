@@ -681,6 +681,27 @@ function bindControls() {
   syncThemeToggle();
 }
 
+// Gate the summary used by the counters, availability ring and source-health
+// banner on the same rows as the inventory. Older summaries can omit zeroes.
+function checkInventoryCounts({ products, summary, sourceCount }) {
+  if (!Array.isArray(products) || !products.length) throw new Error("快照缺少产品记录");
+  if (summary?.total !== products.length) throw new Error("快照记录与汇总数量不一致");
+  const counts = new Map(Object.keys(statusLabels).map((status) => [status, 0]));
+  const sources = new Set();
+  for (const row of products) {
+    if (!counts.has(row?.status)) throw new Error("快照记录状态不明");
+    if (typeof row.sourceId !== "string" || !row.sourceId.trim()) throw new Error("快照记录缺少来源标识");
+    counts.set(row.status, counts.get(row.status) + 1);
+    sources.add(row.sourceId);
+  }
+  for (const [status, count] of counts) {
+    if (Object.hasOwn(summary, status) ? summary[status] !== count : count !== 0) {
+      throw new Error("快照状态汇总与记录不一致");
+    }
+  }
+  if (sourceCount !== sources.size) throw new Error("快照来源数量与记录不一致");
+}
+
 async function loadMonitorData() {
   const load = ++latestLoad;
   refreshClock();
@@ -697,12 +718,7 @@ async function loadMonitorData() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (load !== latestLoad) return;
-    if (!Array.isArray(payload?.products) || payload.products.length === 0) {
-      throw new Error("快照缺少产品记录");
-    }
-    if (payload.summary?.total !== payload.products.length) {
-      throw new Error("快照记录与汇总数量不一致");
-    }
+    checkInventoryCounts(payload ?? {});
     state.products = payload.products.map(normalizeProduct);
     state.payload = payload;
     invalidateComparison();
