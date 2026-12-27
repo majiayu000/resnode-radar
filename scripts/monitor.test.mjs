@@ -475,6 +475,33 @@ for (const adapter of ["whmcs_group", "zlidc_product_wrap"]) {
   });
 }
 
+for (const adapter of ["whmcs_group", "zlidc_product_wrap"]) {
+  test(`${adapter} does not treat a disabled checkout as order evidence`, () => {
+    const catalog = "https://example.invalid/billing/catalog";
+    const link = (pid, attr = "") => `<a href="cart.php?a=add&amp;pid=${pid}" ${attr}>Order</a>`;
+    const cards = [
+      ["ARIA disabled", link(10, 'aria-disabled="true"')],
+      ["CSS disabled", link(11, 'class="btn disabled"')],
+      ["Disabled attribute", link(12, "disabled")],
+      ["Enabled alternative", link(13, 'aria-disabled="true"') + link(14, 'aria-disabled="false"')]
+    ].map(([name, links]) => adapter === "whmcs_group"
+      ? `<div class="card"><h4>${name}</h4>${links}</div>`
+      : `<div class="product-wrap-box"><h3 class="product-wrap-title">${name}</h3>${links}</div>`);
+    const { products } = runMonitor({ [catalog]: { body: `<div id="products">${cards.join("")}</div>` } }, {
+      id: "fixture", url: catalog, adapter
+    }, { validate: true });
+    const rows = Object.fromEntries(products.map((row) => [row.name, [
+      row.id, row.raw.pid, row.status, row.orderUrl, row.evidenceLevel.value
+    ]]));
+    assert.deepEqual(rows, {
+      "ARIA disabled": ["fixture-pid-10", "10", "unknown", null, "unverified"],
+      "CSS disabled": ["fixture-pid-11", "11", "unknown", null, "unverified"],
+      "Disabled attribute": ["fixture-pid-12", "12", "unknown", null, "unverified"],
+      "Enabled alternative": ["fixture-pid-14", "14", "available", "https://example.invalid/billing/cart.php?a=add&pid=14", "official-order"]
+    });
+  });
+}
+
 for (const [adapter, expectedError] of [
   ["lagom_product_list", /Lagom product cards not found/],
   ["whmcs_group", /WHMCS product cards not found/],
