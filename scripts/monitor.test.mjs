@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { normalizeProduct } from "../product.js";
 
 const monitorPath = fileURLToPath(new URL("./monitor.mjs", import.meta.url));
 const sourceUrl = "https://www.aaitr.com/store/srv";
@@ -260,6 +261,30 @@ for (const strategy of ["official", "reader"]) {
     });
   }
 }
+
+test("numeric WHMCS product IDs do not turn an official order link into blocked evidence", () => {
+  const pids = ["403", "429", "14032", "14297", "123"];
+  const body = '<div id="products">' + pids.map((pid) =>
+    `<div class="card"><h4>Fixture plan</h4><a href="/cart.php?a=add&pid=${pid}">Order</a></div>`
+  ).join("") + "</div>";
+  const { products, calls } = runMonitor({ [sourceUrl]: { body } }, { adapter: "whmcs_group" }, { validate: true });
+  assert.deepEqual(calls.map(({ url }) => url), [sourceUrl]);
+  assert.deepEqual(products.map(({ raw }) => raw.pid).sort(), [...pids].sort());
+  for (const row of products) {
+    assert.equal(row.evidenceLevel.value, "official-order", row.raw.pid);
+    // A legacy snapshot without a stored badge uses the browser's fallback.
+    assert.equal(normalizeProduct({ ...row, evidenceLevel: undefined }, 0)._evidenceBadge.value, "official-order", row.raw.pid);
+  }
+});
+
+test("the fallback still recognizes actual blocking evidence", () => {
+  for (const record of [
+    { status: "blocked" }, { evidence: "HTTP 403 Forbidden" },
+    { evidence: "HTTP/2 429 Too Many Requests" }, { evidence: "official direct fetch blocked" }
+  ]) {
+    assert.equal(normalizeProduct({ status: "unknown", ...record }, 0)._evidenceBadge.value, "blocked");
+  }
+});
 
 test("WHMCS structured refund terms distinguish unavailable refunds, site credit, and unconditional refunds", () => {
   const cases = [

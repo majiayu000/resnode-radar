@@ -1,4 +1,5 @@
 import { text, normalizeSearch } from "./util.js";
+import { mentionsBlockedFetch } from "./evidence.js";
 
 export const statusLabels = {
   available: "可订购",
@@ -142,7 +143,7 @@ export function evidenceBadge(product) {
   if (isSnapshot) {
     return { value: "snapshot", label: "第三方快照", className: "is-snapshot" };
   }
-  if (product.status === "blocked" || /blocked|被阻断|403|429|official direct fetch blocked/i.test(evidence)) {
+  if (product.status === "blocked" || mentionsBlockedFetch(evidence)) {
     return { value: "blocked", label: "直连受阻", className: "is-blocked" };
   }
   if (product.status === "available" && product.orderUrl) {
