@@ -177,3 +177,23 @@ for (const [name, expected] of [
     assert.equal(row.riskTags.some((tag) => tag.value === "nat-shared"), expected);
   });
 }
+
+for (const [label, total, price, priceValue] of [
+  ["numeric zero", 0, "$0/月", 0],
+  ["text zero", "0", "$0/月", 0],
+  ["formatted zero", "0.00", "$0.00/月", 0],
+  ["regular quote", 12.5, "$12.5/月", 12.5],
+  ["missing", undefined, null, null],
+  ["null", null, null, null],
+  ["empty", "", null, null]
+]) {
+  test(`VIRCS preserves the distinction between zero and unquoted totals: ${label}`, () => {
+    const { payload } = runMonitor({
+      [sourceUrl]: { body: productHtml({ data: product, available: 3, total }) }
+    });
+    const row = payload.products[0];
+    assert.equal(row.price, price);
+    assert.equal(row.priceValue, priceValue);
+    assert.equal(row.riskTags.some((tag) => tag.value === "price-missing"), priceValue === null);
+  });
+}
