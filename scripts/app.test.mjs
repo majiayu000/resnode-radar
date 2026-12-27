@@ -407,6 +407,41 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       }
     }
   });
+
+  await t.test("a failed reload does not widen dropdown filters when the inventory returns", async () => {
+    const first = { ...payload.products[0], id: "first", sourceId: "vendor-a", provider: "Vendor A", region: "East", priceValue: 5 };
+    const second = { ...payload.products[0], id: "second", sourceId: "vendor-b", provider: "Vendor B", region: "West", priceValue: 20, status: "unknown", stockCount: null, orderUrl: null };
+    const snapshot = { ...payload, sourceCount: 2, summary: { ...payload.summary, total: 2, available: 1, unknown: 1 }, products: [first, second] };
+    const choices = { provider: "Vendor A", region: "East", status: "available", price: "under-5" };
+    const reload = async (kind, data) => {
+      page.click("[data-refresh]");
+      await settle(kind, data);
+    };
+
+    await reload("success", snapshot);
+    for (const [key, value] of Object.entries(choices)) page.change(`[data-filter-${key}]`, value);
+    assert.equal(page.text("[data-result-count]"), "显示 1 / 2 条");
+
+    await reload("http");
+    assert.match(page.text("[data-products]"), /当前库存未知/);
+    assert.doesNotMatch(page.text("[data-filter-provider]"), /Vendor A/);
+    await reload("success", snapshot);
+    for (const [key, value] of Object.entries(choices)) {
+      assert.equal(page.document.querySelector(`[data-filter-${key}]`).value, value, key);
+    }
+    assert.equal(page.text("[data-result-count]"), "显示 1 / 2 条");
+    for (const view of ["[data-products]", "[data-mobile-products]"]) {
+      assert.match(page.text(view), /Vendor A/);
+      assert.doesNotMatch(page.text(view), /Vendor B/);
+    }
+
+    // A successful snapshot, unlike an HTTP failure, can remove options.
+    await reload("success", { ...payload, summary: { ...payload.summary, available: 0, unknown: 1 }, products: [second] });
+    for (const key of Object.keys(choices)) assert.equal(page.document.querySelector(`[data-filter-${key}]`).value, "all", key);
+    assert.equal(page.text("[data-result-count]"), "显示 1 / 1 条");
+    assert.match(page.text("[data-products]"), /Vendor B/);
+  });
+
   const compareProducts = ["Old A", "Old B"].map(name => ({ ...payload.products[0], name, id: name }));
   const comparePayload = { ...payload, summary: { ...payload.summary, total: 2, available: 2 }, products: compareProducts };
   for (const kind of ["success", "http"]) {

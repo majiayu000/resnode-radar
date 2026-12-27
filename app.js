@@ -491,7 +491,8 @@ function populateSelect(selector, allLabel, options, currentValue) {
 }
 
 function validFilterValue(key, options) {
-  if (state.filters[key] !== "all" && !options.some((option) => option.value === state.filters[key])) {
+  // Only a loaded snapshot can establish that a selected value disappeared.
+  if (state.payload && state.filters[key] !== "all" && !options.some((option) => option.value === state.filters[key])) {
     state.filters[key] = "all";
   }
   return state.filters[key];
