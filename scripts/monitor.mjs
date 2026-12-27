@@ -289,7 +289,8 @@ function parseVircs(source, fetchResult) {
   const bandwidth = cleanText([summary?.["带宽"]?.name, summary?.["流量"]?.name].filter(Boolean).join(" / "));
   const hardware = cleanText([byKey.CPU, byKey["内存"], byKey["硬盘"]].filter(Boolean).join(" / "));
   const network = cleanText(summary?.["网络"]?.name ?? source.routeHint ?? "");
-  const price = data.total ? `$${data.total}/月` : null;
+  // A numeric zero is a quoted amount, just like the string "0".
+  const price = (data.total || data.total === 0) ? `$${data.total}/月` : null;
 
   return [
     baseRecord(source, fetchResult, {
