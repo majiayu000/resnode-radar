@@ -244,8 +244,8 @@ function blockedRecord(source, fetchResult, reason, extra = {}) {
   });
 }
 
-function errorRecord(source, error, extra = {}) {
-  return baseRecord(source, null, {
+function errorRecord(source, fetchResult, error, extra = {}) {
+  return baseRecord(source, fetchResult, {
     name: `${source.provider} 监控源`,
     status: "error",
     statusLabel: "抓取失败",
@@ -845,19 +845,17 @@ async function monitorAaitrStore(source) {
   if (blocked) {
     return [blockedRecord(source, lastFetchResult, reason, { raw: { attempts } })];
   }
-  return [errorRecord(source, new Error(reason), { raw: { attempts } })];
+  return [errorRecord(source, null, new Error(reason), { raw: { attempts } })];
 }
 
 async function monitorSource(source) {
+  let fetchResult;
   try {
     if (source.adapter === "aaitr_store") return await monitorAaitrStore(source);
 
-    const fetchResult = await fetchHtml(source);
+    fetchResult = await fetchHtml(source);
     if (source.adapter === "vircs_inertia_product" && new URL(fetchResult.finalUrl).host !== new URL(source.url).host) {
-      return [errorRecord(source, new Error(`VIRCS redirected outside source host: ${source.url} -> ${fetchResult.finalUrl}`), {
-        finalUrl: fetchResult.finalUrl,
-        httpStatus: fetchResult.statusCode
-      })];
+      return [errorRecord(source, fetchResult, new Error(`VIRCS redirected outside source host: ${source.url} -> ${fetchResult.finalUrl}`))];
     }
 
     if (!fetchResult.ok && isAntiBotResult(fetchResult)) {
@@ -890,7 +888,7 @@ async function monitorSource(source) {
     }
     throw new Error(`Unsupported adapter: ${source.adapter}`);
   } catch (error) {
-    return [errorRecord(source, error)];
+    return [errorRecord(source, fetchResult, error)];
   }
 }
 

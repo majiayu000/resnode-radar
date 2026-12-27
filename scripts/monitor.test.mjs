@@ -474,3 +474,36 @@ for (const adapter of ["whmcs_group", "zlidc_product_wrap"]) {
     });
   });
 }
+
+for (const [adapter, expectedError] of [
+  ["lagom_product_list", /Lagom product cards not found/],
+  ["whmcs_group", /WHMCS product cards not found/],
+  ["zlidc_product_wrap", /ZLIDC product-wrap cards not found/],
+  ["vircs_inertia_product", /VIRCS Inertia JSON script not found/]
+]) {
+  test(`${adapter} parse failure retains the completed HTTP response`, () => {
+    const url = "https://catalog.example/plans";
+    const finalUrl = "https://catalog.example/plans/en";
+    const { products: [row] } = runMonitor({
+      [url]: { status: 302, location: finalUrl },
+      [finalUrl]: { status: 203, body: "<main>Catalog layout changed</main>" }
+    }, { url, adapter }, { validate: true });
+    assert.equal(row.status, "error");
+    assert.match(row.error, expectedError);
+    assert.equal(row.stockCount, null);
+    assert.equal(row.sourceUrl, url);
+    assert.equal(row.httpStatus, 203);
+    assert.equal(row.finalUrl, finalUrl);
+  });
+}
+
+test("a transport failure does not invent a completed HTTP response", () => {
+  const url = "https://catalog.example/plans";
+  const { products: [row] } = runMonitor({
+    [url]: { error: "Offline transport failure" }
+  }, { url, adapter: "lagom_product_list" }, { validate: true });
+  assert.equal(row.status, "error");
+  assert.equal(row.error, "Offline transport failure");
+  assert.equal(row.httpStatus, null);
+  assert.equal(row.finalUrl, url);
+});
