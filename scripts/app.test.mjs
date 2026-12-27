@@ -59,6 +59,11 @@ function installPage(t) {
       node.value = value;
       handlers.get(node).change({ target: node });
     },
+    input(selector, value) {
+      const node = document.querySelector(selector);
+      node.value = value;
+      handlers.get(node).input({ target: node });
+    },
     check(node) {
       node.checked = true;
       handlers.get(node).change({ target: node });
@@ -465,6 +470,57 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
         assert.deepEqual(names.slice(3).sort(), ["Blank", "Missing", "Unparseable", "Whitespace"]);
       }
     }
+  });
+
+
+  await t.test("filter counts predict rows in the active category and other filters", async () => {
+    const rows = [
+      ["Home Alpha East", "Alpha", "East", "available", 3], ["Home Alpha West", "Alpha", "West", "unavailable", 11],
+      ["Home Beta East", "Beta", "East", "available", 9], ["Native Alpha East", "Alpha", "East", "available", 3],
+      ["Native Gamma South", "Gamma", "South", "available", 30]
+    ];
+    const products = rows.map(([name, provider, region, status, priceValue]) => ({
+      ...payload.products[0], id: name, name, provider, region, status, priceValue,
+      route: name.startsWith("Home") ? "home broadband" : "native IP",
+      stockCount: status === "available" ? 3 : 0
+    }));
+    const load = async (items) => {
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, products: items, summary: { ...payload.summary, total: items.length,
+        available: items.filter((p) => p.status === "available").length, unavailable: items.filter((p) => p.status === "unavailable").length } });
+    };
+    const options = (key) => [...page.document.querySelectorAll(`[data-filter-${key}] option`)]
+      .filter((opt) => opt.getAttribute("value") !== "all").map((opt) => opt.textContent).sort();
+    const count = (s) => assert.equal(page.text("[data-result-count]"), s);
+    await load(products);
+    page.click('.dist-row[data-category="home"]');
+    count("显示 3 / 3 条");
+    assert.deepEqual(options("provider"), ["Alpha (2)", "Beta (1)"]);
+    assert.deepEqual(options("region"), ["East (2)", "West (1)"]);
+    assert.deepEqual(options("price"), ["10-20 (1)", "5-10 (1)", "≤ 5 (1)"].sort());
+    page.change("[data-filter-region]", "East");
+    assert.deepEqual(options("provider"), ["Alpha (1)", "Beta (1)"]);
+    assert.deepEqual(options("status"), ["可订购 (2)"]);
+    assert.deepEqual(options("region"), ["East (2)", "West (1)"], "the current field still offers its alternatives");
+    page.change("[data-filter-provider]", "Beta");
+    count("显示 1 / 3 条");
+    page.click('.cat[data-category="native"]');
+    count("显示 0 / 2 条");
+    assert.equal(page.document.querySelector("[data-filter-provider]").value, "Beta");
+    assert.deepEqual(options("provider"), ["Alpha (1)", "Beta (0)"], "keep an active incompatible choice visible");
+    page.click("[data-filter-reset]");
+    count("显示 2 / 2 条");
+    assert.deepEqual(options("provider"), ["Alpha (1)", "Gamma (1)"]);
+    const input = page.document.querySelector("[data-search]");
+    page.input("[data-search]", "Gamma");
+    await new Promise((resolve) => setTimeout(resolve, 240));
+    assert.equal(input.value, "Gamma");
+    count("显示 1 / 2 条");
+    assert.deepEqual(options("region"), ["South (1)"]);
+    page.click("[data-filter-reset]");
+    await load(products.slice(0, 3));
+    count("显示 3 / 3 条");
+    assert.deepEqual(options("provider"), ["Alpha (2)", "Beta (1)"], "recompute after a refresh removes the active category");
   });
 
   await t.test("a failed reload does not widen dropdown filters when the inventory returns", async () => {

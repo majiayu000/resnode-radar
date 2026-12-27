@@ -1,7 +1,7 @@
 import { state } from "./state.js";
 import { setText, setHidden, countUp, refreshClock, debounce, formatDateTime, formatRelativeAge, timestampAgeMs, text, escapeHtml, safeUrl } from "./util.js";
-import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, statusClass, statusRank, normalizeProduct, priceBandFor, numericStockCount } from "./product.js";
-import { filterBaseProducts, visibleProducts } from "./filter.js";
+import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, statusClass, statusRank, normalizeProduct, numericStockCount } from "./product.js";
+import { facetValue, filterBaseProducts, filteredProducts, visibleProducts } from "./filter.js";
 
 let dataLoadError = "";
 let latestLoad = 0;
@@ -319,7 +319,7 @@ function renderIpDist() {
     btn.addEventListener("click", () => {
       state.activeCategory = btn.dataset.category;
       syncActiveCategory();
-      renderTable(true);
+      renderFilteredInventory(true);
       document.querySelector("#products")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
@@ -481,8 +481,12 @@ function invalidateComparison() {
   if (grid) grid.innerHTML = "";
 }
 
-function countedOptions(list, valueGetter, labelGetter = valueGetter) {
+function countedOptions(list, valueGetter, labelGetter = valueGetter, retained) {
   const counts = new Map();
+  if (retained) {
+    const value = valueGetter(retained);
+    counts.set(value, { value, label: labelGetter(retained), count: 0 });
+  }
   for (const item of list) {
     const value = valueGetter(item);
     if (!value) continue;
@@ -505,40 +509,37 @@ function populateSelect(selector, allLabel, options, currentValue) {
   });
 }
 
-function validFilterValue(key, options) {
-  // Only a loaded snapshot can establish that a selected value disappeared.
-  if (state.payload && state.filters[key] !== "all" && !options.some((option) => option.value === state.filters[key])) {
-    state.filters[key] = "all";
-  }
-  return state.filters[key];
-}
+const filterMenus = [
+  { key: "region", label: "全部区域" },
+  { key: "provider", label: "全部商家" },
+  { key: "ipType", attribute: "ip-type", label: "全部 IP 类型", optionLabel: (p) => p._ipType.label,
+    rank: (value) => ipTypeOrder.indexOf(value) },
+  { key: "status", label: "全部状态", optionLabel: (p) => statusLabels[p.status] ?? p.statusLabel ?? p.status,
+    rank: statusRank },
+  { key: "price", label: "全部价格", optionLabel: (p) => priceBands.find((band) => band.value === facetValue.price(p)).label,
+    rank: (value) => priceBands.findIndex((band) => band.value === value) }
+];
 
 function hydrateFilterOptions() {
-  const regionOptions = countedOptions(state.products, (product) => product.region);
-  const providerOptions = countedOptions(state.products, (product) => product.provider);
-  const ipTypeOptions = countedOptions(
-    state.products,
-    (product) => product._ipType.value,
-    (product) => product._ipType.label
-  ).sort((a, b) => ipTypeOrder.indexOf(a.value) - ipTypeOrder.indexOf(b.value));
-  const statusOptions = countedOptions(
-    state.products,
-    (product) => product.status,
-    (product) => statusLabels[product.status] ?? product.statusLabel ?? product.status
-  ).sort((a, b) => statusRank(a.value) - statusRank(b.value));
-  const priceOptions = priceBands
-    .map((band) => ({
-      value: band.value,
-      label: band.label,
-      count: state.products.filter((product) => priceBandFor(product) === band.value).length
-    }))
-    .filter((band) => band.count > 0);
+  // Reconcile all selections against the whole snapshot before counting any
+  // facet. A failed load or a temporarily empty intersection must not clear one.
+  const retained = new Map();
+  for (const { key } of filterMenus) {
+    if (state.filters[key] === "all") continue;
+    const selected = state.products.find((product) => facetValue[key](product) === state.filters[key]);
+    if (selected) retained.set(key, selected);
+    else if (state.payload) state.filters[key] = "all";
+  }
+  for (const { key, attribute = key, label, optionLabel, rank } of filterMenus) {
+    const options = countedOptions(filteredProducts(key), facetValue[key], optionLabel, retained.get(key));
+    if (rank) options.sort((a, b) => rank(a.value) - rank(b.value));
+    populateSelect(`[data-filter-${attribute}]`, label, options, state.filters[key]);
+  }
+}
 
-  populateSelect("[data-filter-region]", "全部区域", regionOptions, validFilterValue("region", regionOptions));
-  populateSelect("[data-filter-provider]", "全部商家", providerOptions, validFilterValue("provider", providerOptions));
-  populateSelect("[data-filter-ip-type]", "全部 IP 类型", ipTypeOptions, validFilterValue("ipType", ipTypeOptions));
-  populateSelect("[data-filter-status]", "全部状态", statusOptions, validFilterValue("status", statusOptions));
-  populateSelect("[data-filter-price]", "全部价格", priceOptions, validFilterValue("price", priceOptions));
+function renderFilteredInventory(animate = false) {
+  hydrateFilterOptions();
+  renderTable(animate);
 }
 
 function syncFilterControls() {
@@ -567,10 +568,10 @@ function resetFilters() {
   state.filters.status = "all";
   state.filters.price = "all";
   syncFilterControls();
-  renderTable(true);
+  renderFilteredInventory(true);
 }
 
-const debouncedRender = debounce(() => renderTable(false), 200);
+const debouncedRender = debounce(() => renderFilteredInventory(), 200);
 
 function syncTableSortIndicator() {
   document.querySelectorAll("[data-sort-col]").forEach((th) => {
@@ -587,7 +588,7 @@ function bindFilterControl(selector, key) {
     control.addEventListener(eventName, (event) => {
       state.filters[key] = event.target.value;
       if (key === "search") debouncedRender();
-      else renderTable(false);
+      else renderFilteredInventory();
     });
   });
 }
@@ -597,7 +598,7 @@ function bindControls() {
     button.addEventListener("click", () => {
       state.activeCategory = button.dataset.category;
       syncActiveCategory();
-      renderTable(true);
+      renderFilteredInventory(true);
       document.querySelector("#products")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
@@ -725,11 +726,10 @@ async function loadMonitorData() {
     state.products = payload.products.map(normalizeProduct);
     state.payload = payload;
     invalidateComparison();
-    hydrateFilterOptions();
-    syncFilterControls();
     renderCounts();
     renderSummary();
-    renderTable(true);
+    renderFilteredInventory(true);
+    syncFilterControls();
   } catch (error) {
     if (load !== latestLoad) return;
     dataLoadError = `本站监控数据加载失败：${error.message}。当前库存未知。`;

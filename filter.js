@@ -8,19 +8,23 @@ export function filterBaseProducts() {
     : state.products.filter((product) => product._ipType.value === state.activeCategory);
 }
 
-export function matchesFilters(product) {
-  const query = normalizeSearch(state.filters.search).trim();
-  if (query && !query.split(/\s+/).every((part) => product._searchText.includes(part))) return false;
-  if (state.filters.region !== "all" && product.region !== state.filters.region) return false;
-  if (state.filters.provider !== "all" && product.provider !== state.filters.provider) return false;
-  if (state.filters.ipType !== "all" && product._ipType.value !== state.filters.ipType) return false;
-  if (state.filters.status !== "all" && product.status !== state.filters.status) return false;
-  if (state.filters.price !== "all" && priceBandFor(product) !== state.filters.price) return false;
-  return true;
-}
+export const facetValue = {
+  region: (product) => product.region,
+  provider: (product) => product.provider,
+  ipType: (product) => product._ipType.value,
+  status: (product) => product.status,
+  price: priceBandFor
+};
 
-export function filteredProducts() {
-  return filterBaseProducts().filter(matchesFilters);
+// A dropdown counts the result of replacing its own selection while keeping
+// the search and every other active filter.
+export function filteredProducts(except = null) {
+  const query = normalizeSearch(state.filters.search).trim();
+  const words = query ? query.split(/\s+/) : [];
+  const active = Object.entries(facetValue).filter(([key]) => key !== except && state.filters[key] !== "all");
+  return filterBaseProducts().filter((product) =>
+    words.every((word) => product._searchText.includes(word)) &&
+    active.every(([key, value]) => value(product) === state.filters[key]));
 }
 
 function comparePrice(a, b) {
