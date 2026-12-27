@@ -464,6 +464,42 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(sourceOnly.querySelectorAll("a").length, 1, "don't repeat the primary source link");
     assert.equal(sourceOnly.querySelector("details"), null, "don't offer an empty disclosure");
   });
+  await t.test("AaITR Reader address lists are not displayed as network routes", async () => {
+    const addresses = "192.0.2.4 , 198.51.100.8";
+    const makePlan = (id, route, tField, strategy = "reader_snapshot") => ({
+      ...payload.products[0], id, name: id, adapter: "aaitr_store", route,
+      raw: { strategy, features: { T: tField } }
+    });
+    const products = [
+      makePlan("A endpoints", addresses, addresses),
+      makePlan("B single endpoint", "192.0.2.7", "192.0.2.7"),
+      makePlan("C named route", "CN2 GIA", addresses),
+      makePlan("D mixed route", "AS64500 / 192.0.2.9", "AS64500 / 192.0.2.9"),
+      makePlan("E other strategy", addresses, addresses, "direct_http"),
+      { ...makePlan("F other adapter", addresses, addresses), adapter: "other" }
+    ];
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products, summary: { total: products.length, available: products.length } });
+    const expected = new Map(products.map((p, i) => [p.name, i < 2 ? "-" : p.route]));
+    const routeIn = (card) => card.querySelectorAll("dt").find((dt) => dt.textContent === "线路").nextElementSibling.textContent;
+    const rows = page.document.querySelectorAll("[data-products] tr[data-key]");
+    assert.equal(rows.length, expected.size);
+    for (const row of rows) {
+      assert.equal(row.querySelectorAll("td")[6].textContent, expected.get(row.querySelector(".prov-sub").textContent));
+    }
+    const mobile = page.document.querySelectorAll("[data-mobile-products] article");
+    assert.equal(mobile.length, expected.size);
+    for (const card of mobile) {
+      assert.equal(routeIn(card), expected.get(card.querySelector("h3").textContent));
+    }
+    page.document.querySelectorAll("[data-products] [data-select]").forEach((input) => page.check(input));
+    page.click("[data-open-compare]");
+    const compared = page.document.querySelectorAll("[data-compare-grid] article");
+    assert.equal(compared.length, expected.size);
+    for (const card of compared) {
+      assert.equal(routeIn(card), expected.get(card.querySelector("p").textContent));
+    }
+  });
   await t.test("an older Reader catalog link is a source action on desktop and mobile", async () => {
     const category = "https://example.invalid/store/local";
     const product = { ...payload.products[0], adapter: "aaitr_store", stockCount: null,
