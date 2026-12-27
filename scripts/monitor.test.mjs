@@ -583,3 +583,39 @@ test("a transport failure does not invent a completed HTTP response", () => {
   assert.equal(row.httpStatus, null);
   assert.equal(row.finalUrl, url);
 });
+
+test("explicit identity waivers do not produce a required-identity warning", () => {
+  const url = "https://fixture.invalid/catalog";
+  const cases = [
+    ["Plan A", "无需实名认证。", false],
+    ["Plan B", "No KYC required.", false],
+    ["Plan C", "KYC is not required", false],
+    ["Plan D", "KYC-free", false],
+    ["Plan E", "免实名", false],
+    ["Plan F", "需要实名认证", true],
+    ["Plan G", "KYC required", true],
+    ["Plan H", "无需实名认证；升级时需要实名认证", true],
+    ["Plan I", "No KYC required unless a review is requested", true],
+    ["Plan J", "No KYC exemption is available", true],
+    ["Plan K", "KYC may be required for some orders", true],
+    ["KYC required for upgrades", "No KYC required.", true],
+    ["Plan L", "Standard networking", false],
+    ["Plan M", "No KYC required?", true],
+    ["Plan N", "No KYC required. Except on flagged orders.", true]
+  ];
+  const body = '<div id="products">' + cases.map(([name, note], i) =>
+    `<div class="card"><h4>${name}</h4><p>${note}</p><a href="/cart.php?a=add&amp;pid=${i + 1}">Order</a></div>`
+  ).join("") + "</div>";
+  const { products, calls } = runMonitor({ [url]: { body } },
+    { adapter: "whmcs_group", provider: "Synthetic", url }, { validate: true });
+  assert.deepEqual(calls.map(({ url }) => url), [url]);
+  const byName = new Map(products.map((row) => [row.name, row]));
+  assert.equal(byName.size, cases.length);
+  const signals = cases.map(([name, note]) => {
+    const row = byName.get(name);
+    assert.equal(row.note, note);
+    assert.equal(row.status, "available");
+    return [name, row.riskTags.find((tag) => tag.value === "identity-required")?.severity ?? null];
+  });
+  assert.deepEqual(signals, cases.map(([name, , expected]) => [name, expected ? "high" : null]));
+});
