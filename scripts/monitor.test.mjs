@@ -644,3 +644,33 @@ test("Reader rows from different WHMCS catalog groups retain distinct stable IDs
   assert.equal(ids.get(`${namedStore}#Basic`), "offline-aaitr-reader-store-srv-1");
   assert.equal(ids.get(`${namedStore}#Plus`), "offline-aaitr-reader-store-srv-2");
 });
+
+for (const strategy of ["direct", "reader"]) {
+  test(`AaITR ${strategy} keeps negated stock labels unavailable`, () => {
+    const cases = [
+      ["Basic", "Not in Stock", "unavailable"],
+      ["Standard", "NOT CURRENTLY IN STOCK", "unavailable"],
+      ["Large", "No Longer in Stock", "unavailable"],
+      ["Mini", "Currently Not in Stock", "unavailable"],
+      ["Small", "In Stock", "available"],
+      ["Starter", "Plenty in Stock", "available"]
+    ];
+    const readerUrl = `https://r.jina.ai/${sourceUrl}`;
+    const routes = strategy === "reader" ? {
+      [sourceUrl]: { body: "No product cards" },
+      [readerUrl]: { body: ["Markdown Content:", ...cases.map(([name, label]) => `${name} ${label}`)].join("\n") }
+    } : {
+      [sourceUrl]: { body: '<div id="products">' + cases.map(([name, label], i) =>
+        `<div class="card"><h4>${name} ${name === "Mini" ? label.replaceAll(" ", "  ") : label}</h4><a href="/cart.php?a=add&pid=${i + 1}">Order Now</a></div>`
+      ).join("") + "</div>" }
+    };
+    const { products } = runMonitor(routes, {
+      readerSnapshot: { enabled: strategy === "reader", urls: [sourceUrl] }
+    }, { validate: true });
+    const observed = products.map(({ name, raw, status, evidenceLevel }) => [name, raw.stockLabel, status, evidenceLevel.value]);
+    const expected = cases.map(([name, label, status]) => [
+      name, label, status, status === "unavailable" ? "unavailable" : strategy === "reader" ? "snapshot" : "official-order"
+    ]);
+    assert.deepEqual(observed.sort(), expected.sort());
+  });
+}
