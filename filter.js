@@ -29,6 +29,11 @@ function comparePrice(a, b) {
   return left === right ? 0 : left - right;
 }
 
+function fetchedAtTime({ fetchedAt }) {
+  const time = typeof fetchedAt === "string" ? Date.parse(fetchedAt) : NaN;
+  return Number.isFinite(time) ? time : -Infinity;
+}
+
 export function visibleProducts() {
   const list = filteredProducts();
   return [...list].sort((a, b) => {
@@ -42,7 +47,9 @@ export function visibleProducts() {
       return orderabilityRank(a) - orderabilityRank(b) || (b.stockCount ?? -1) - (a.stockCount ?? -1) || stableCompare(a, b);
     }
     if (state.activeSort === "updated") {
-      return text(b.fetchedAt, "").localeCompare(text(a.fetchedAt, "")) || stableCompare(a, b);
+      const left = fetchedAtTime(a);
+      const right = fetchedAtTime(b);
+      return left === right ? stableCompare(a, b) : right - left;
     }
     return (
       Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) ||
