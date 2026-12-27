@@ -280,7 +280,25 @@ function renderResultCount(count) {
   });
 }
 
+// The main dock follows the whole inventory. Keep a keyboard-reachable action
+// beside chosen rows as well, without rerendering (and blurring) the checkbox.
+function syncInlineComparisons() {
+  document.querySelectorAll("[data-select]").forEach((input) => {
+    // A button inside the mobile checkbox label would also toggle selection.
+    const anchor = input.closest("label") || input;
+    const next = anchor.nextElementSibling;
+    const button = next?.hasAttribute("data-compare-here") ? next : null;
+    if (state.selected.size < 2 || !state.selected.has(input.dataset.select)) {
+      button?.remove();
+    } else if (!button) {
+      anchor.insertAdjacentHTML("afterend", '<button type="button" data-compare-here aria-haspopup="dialog" aria-label="对比已选方案">对比</button>');
+      anchor.nextElementSibling.addEventListener("click", openCompare);
+    }
+  });
+}
+
 function renderSelectedCount() {
+  syncInlineComparisons();
   document.querySelectorAll("[data-selected-count]").forEach((node) => {
     node.textContent = String(state.selected.size);
   });

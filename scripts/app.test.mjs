@@ -716,6 +716,35 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
 
   const compareProducts = ["Old A", "Old B"].map(name => ({ ...payload.products[0], name, id: name }));
   const comparePayload = { ...payload, summary: { ...payload.summary, total: 2, available: 2 }, products: compareProducts };
+  await t.test("selected plans can open their comparison from either inventory layout", async () => {
+    page.click("[data-refresh]");
+    const extra = { ...compareProducts[0], id: "C", name: "Other" };
+    await settle("success", { ...comparePayload, products: [...compareProducts, extra],
+      summary: { total: 3, available: 3 } });
+    const desktop = "[data-products]", mobile = "[data-mobile-products]";
+    const selectors = [desktop, mobile];
+    const boxes = (selector) => page.document.querySelectorAll(`${selector} [data-select]`);
+    const shortcuts = (selector) => page.document.querySelectorAll(`${selector} [data-compare-here]`);
+    page.check(boxes(desktop).find((box) => box.getAttribute("aria-label").includes("Old A")));
+    assert.equal(shortcuts(desktop).length + shortcuts(mobile).length, 0);
+    page.check(boxes(mobile).find((box) => box.getAttribute("aria-label").includes("Old B")));
+    for (const selector of selectors) {
+      assert.equal(shortcuts(selector).length, 2);
+      page.click(`${selector} [data-compare-here]`);
+      assert.deepEqual(page.document.querySelectorAll(".compare-card").map((card) => card.querySelector("p").textContent), ["Old A", "Old B"]);
+      page.document.querySelector("[data-compare-dialog]").close();
+    }
+    // Filtering away one chosen row must leave both in the comparison.
+    page.input("[data-search]", "Old A");
+    await new Promise((resolve) => setTimeout(resolve, 240));
+    assert.equal(shortcuts(desktop).length, 1);
+    page.click(`${desktop} [data-compare-here]`);
+    assert.equal(page.document.querySelectorAll(".compare-card").length, 2);
+    page.document.querySelector("[data-compare-dialog]").close();
+    page.click("[data-clear-compare]");
+    assert.equal(shortcuts(desktop).length + shortcuts(mobile).length, 0);
+    page.click("[data-filter-reset]");
+  });
   for (const kind of ["success", "http"]) {
     await t.test(`an authoritative refresh ${kind} invalidates an open comparison`, async () => {
       const dialog = page.document.querySelector("[data-compare-dialog]");
