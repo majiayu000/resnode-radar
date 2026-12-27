@@ -295,6 +295,10 @@ function syncActiveCategory() {
 function renderIpDist() {
   const container = document.querySelector("[data-ip-dist]");
   if (!container) return;
+  if (!state.payload) {
+    container.textContent = dataLoadError ? "类型分布未知" : "等待监控数据";
+    return;
+  }
   const total = state.products.length || 1;
   container.innerHTML = ipTypeCategories
     .map((cat) => {
@@ -329,8 +333,8 @@ function renderCounts() {
   }
 
   for (const [category, count] of Object.entries(counts)) {
-    setText(`[data-count-${category}]`, count);
-    if (category !== "all") setHidden(`[data-category="${category}"]`, count === 0);
+    setText(`[data-count-${category}]`, state.payload ? count : "-");
+    if (category !== "all") setHidden(`[data-category="${category}"]`, Boolean(state.payload) && count === 0);
   }
 
   // Only a loaded snapshot can establish that a category has disappeared.
@@ -701,6 +705,7 @@ async function loadMonitorData() {
   refreshClock();
   dataLoadError = "";
   if (!state.payload) {
+    renderCounts();
     renderSummary();
     renderPendingInventory();
   } else {
