@@ -330,3 +330,23 @@ test("NAT/shared tags distinguish shared IP addresses from shared plan resources
     assert.equal(row.riskTags.some((tag) => tag.value === "nat-shared"), expected, name);
   }
 });
+
+test("Lagom availability of IPv4 or IPv6 is not a plan stock count", () => {
+  const plans = [
+    { name: "Plan IPv6 可用" },
+    { name: "Empty", ip: "IPv4 可用", stock: "Sold Out" },
+    { name: "Counted", ip: "IPv6 可用", stock: "库存：1,234 可用" },
+    { name: "Linked", ip: "IPv6 可用", href: "/store/group/linked" }
+  ];
+  const { products, summary } = runMonitor(plans.map(({ ip, ...plan }) => {
+    const html = card(plan);
+    return ip ? html.replace("</ul>", `<li>网络：${ip}</li></ul>`) : html;
+  }).join(""));
+  assert.deepEqual(Object.fromEntries(products.map((p) => [p.name, [p.status, p.stockCount, p.evidenceLevel.value]])), {
+    "Plan IPv6 可用": ["unknown", null, "unverified"],
+    Empty: ["unavailable", 0, "unavailable"],
+    Counted: ["available", 1234, "stock-count"],
+    Linked: ["available", null, "official-order"]
+  });
+  assert.deepEqual([summary.available, summary.unavailable, summary.unknown], [2, 1, 1]);
+});
