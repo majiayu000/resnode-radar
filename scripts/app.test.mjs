@@ -464,6 +464,46 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(sourceOnly.querySelectorAll("a").length, 1, "don't repeat the primary source link");
     assert.equal(sourceOnly.querySelector("details"), null, "don't offer an empty disclosure");
   });
+  await t.test("older YINNET snapshots show the recorded memory, disk, and link speed", async () => {
+    const sample = {
+      ...payload.products[0], provider: "YINNET", adapter: "lagom_product_list",
+      raw: { features: { CPU: "1 vCPU", 內存: "1GB", 硬盤: "10GB", 帶寬: "100Mbps", 流量: "1000GB", IP: "1 IPv4" } },
+      hardware: "1 vCPU", bandwidth: "1000GB / 1 IPv4"
+    };
+    const products = [
+      { ...sample, id: "korea", name: "Korea fixture" },
+      { ...sample, id: "japan", name: "Japan fixture", raw: { features: { ...sample.raw.features, 帶寬: "200Mbps" } } },
+      { ...sample, id: "current", name: "Current fixture", hardware: "1 vCPU / 1GB / 10GB", bandwidth: "100Mbps / 1000GB / 1 IPv4" },
+      { ...sample, id: "different", name: "Different projection", hardware: "Already specified hardware", bandwidth: "Already specified network" },
+      { ...sample, id: "other-provider", name: "Other provider", provider: "Synthetic vendor" },
+      { ...sample, id: "other-adapter", name: "Other adapter", adapter: "other" }
+    ];
+    const expected = new Map([
+      ["Korea fixture", ["1 vCPU / 1GB / 10GB", "100Mbps / 1000GB / 1 IPv4"]],
+      ["Japan fixture", ["1 vCPU / 1GB / 10GB", "200Mbps / 1000GB / 1 IPv4"]],
+      ["Current fixture", ["1 vCPU / 1GB / 10GB", "100Mbps / 1000GB / 1 IPv4"]],
+      ["Different projection", ["Already specified hardware", "Already specified network"]],
+      ["Other provider", ["1 vCPU", "1000GB / 1 IPv4"]],
+      ["Other adapter", ["1 vCPU", "1000GB / 1 IPv4"]]
+    ]);
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products, summary: { total: products.length, available: products.length } });
+    const table = page.document.querySelectorAll("[data-products] tr[data-key]");
+    assert.equal(table.length, expected.size);
+    for (const row of table) {
+      const specs = [row.querySelector(".spec-hw").textContent, row.querySelector(".spec-bw").textContent];
+      assert.deepEqual(specs, expected.get(row.querySelector(".prov-sub").textContent));
+    }
+    const fields = (card) => ["配置", "流量"].map((label) => card.querySelectorAll("dt").find((dt) => dt.textContent === label).nextElementSibling.textContent);
+    const mobile = page.document.querySelectorAll("[data-mobile-products] article");
+    assert.equal(mobile.length, expected.size);
+    for (const card of mobile) assert.deepEqual(fields(card), expected.get(card.querySelector("h3").textContent));
+    page.document.querySelectorAll("[data-products] [data-select]").forEach((input) => page.check(input));
+    page.click("[data-open-compare]");
+    const compared = page.document.querySelectorAll("[data-compare-grid] article");
+    assert.equal(compared.length, expected.size);
+    for (const card of compared) assert.deepEqual(fields(card), expected.get(card.querySelector("p").textContent));
+  });
   await t.test("AaITR Reader address lists are not displayed as network routes", async () => {
     const addresses = "192.0.2.4 , 198.51.100.8";
     const makePlan = (id, route, tField, strategy = "reader_snapshot") => ({
