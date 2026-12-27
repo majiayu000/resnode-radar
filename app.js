@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { setText, setHidden, countUp, refreshClock, debounce, formatDateTime, formatRelativeAge, timestampAgeMs, text, escapeHtml, safeUrl } from "./util.js";
-import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, statusClass, statusRank, normalizeProduct, numericStockCount } from "./product.js";
+import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, evidenceSummaryLabels, statusClass, statusRank, normalizeProduct, numericStockCount } from "./product.js";
 import { facetValue, filterBaseProducts, filteredProducts, visibleProducts } from "./filter.js";
 
 let dataLoadError = "";
@@ -407,12 +407,10 @@ function renderSummary() {
   }
   setText("[data-trust-state]", `已加载 ${state.products.length} 条记录`);
   setText("[data-monitor-summary]", `直连受阻 ${summary.blocked ?? 0} 条 · 抓取失败 ${summary.error ?? 0} 条`);
-  setText("[data-evidence-summary]", [
-    `精确库存 ${evidenceCounts.get("stock-count") ?? 0} 条`,
-    `官方订购入口 ${evidenceCounts.get("official-order") ?? 0} 条`,
-    `第三方快照 ${evidenceCounts.get("snapshot") ?? 0} 条`,
-    `待核验 ${evidenceCounts.get("unverified") ?? 0} 条`
-  ].join(" · "));
+  setText("[data-evidence-summary]", [...evidenceSummaryLabels]
+    .filter(([level]) => evidenceCounts.has(level))
+    .map(([level, label]) => `${label} ${evidenceCounts.get(level)} 条`)
+    .join(" · "));
   renderFreshness();
   renderRing();
 }
