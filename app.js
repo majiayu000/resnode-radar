@@ -559,7 +559,10 @@ const debouncedRender = debounce(() => renderTable(false), 200);
 
 function syncTableSortIndicator() {
   document.querySelectorAll("[data-sort-col]").forEach((th) => {
-    th.classList.toggle("is-active", th.dataset.sortCol === state.activeSort);
+    const active = th.dataset.sortCol === state.activeSort;
+    th.classList.toggle("is-active", active);
+    if (active) th.setAttribute("aria-sort", state.activeSort === "stock" ? "other" : "ascending");
+    else th.removeAttribute("aria-sort");
   });
 }
 
@@ -593,7 +596,7 @@ function bindControls() {
   });
 
   document.querySelectorAll("[data-sort-col]").forEach((th) => {
-    th.addEventListener("click", () => {
+    th.querySelector("button").addEventListener("click", () => {
       state.activeSort = th.dataset.sortCol;
       document.querySelectorAll("[data-sort]").forEach((sel) => {
         if (sel instanceof HTMLSelectElement) sel.value = state.activeSort;

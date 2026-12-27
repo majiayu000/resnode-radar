@@ -171,6 +171,34 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(page.text("[data-result-count]"), "显示 1 / 1 条");
     page.click("[data-filter-reset]");
   });
+  await t.test("sortable headers expose native buttons and track the active sort from either control", () => {
+    const menu = page.document.querySelector("[data-sort]");
+    const assertSort = (key, direction) => {
+      const marked = page.document.querySelectorAll("th[aria-sort]");
+      assert.equal(marked.length, direction ? 1 : 0, key);
+      if (direction) {
+        assert.equal(marked[0].getAttribute("data-sort-col"), key);
+        assert.equal(marked[0].getAttribute("aria-sort"), direction);
+      }
+    };
+    for (const [key, direction] of [["region", "ascending"], ["price", "ascending"], ["stock", "other"]]) {
+      const selector = `th[data-sort-col="${key}"] button`;
+      const button = page.document.querySelector(selector);
+      assert.ok(button, key);
+      assert.equal(button.getAttribute("type"), "button");
+      assert.ok(button.getAttribute("aria-label").includes(button.textContent.trim()));
+      // Enter and Space activate a native button by dispatching a click.
+      page.click(selector);
+      assert.equal(menu.value, key);
+      assertSort(key, direction);
+    }
+    page.change("[data-sort]", "region");
+    assertSort("region", "ascending");
+    for (const key of ["updated", "recommend"]) {
+      page.change("[data-sort]", key);
+      assertSort(key, null);
+    }
+  });
   await t.test("desktop disclosure exposes evidence through a native button and keeps pointer state in sync", () => {
     const button = page.document.querySelector("[data-products] button[data-toggle-detail]");
     assert.ok(button, "product details need a keyboard-operable control");
