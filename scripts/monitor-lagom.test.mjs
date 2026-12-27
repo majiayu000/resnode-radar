@@ -403,3 +403,22 @@ test("disabled Lagom links preserve plan identity without advertising checkout",
   assert.deepEqual([open.id, open.orderUrl, open.evidenceLevel.value], ["offline:store:open", new URL("/store/test/open", catalog).href, "official-order"]);
   assert.deepEqual([summary.total, summary.unknown, summary.available, summary.unavailable], [7, 4, 2, 1]);
 });
+
+test("Lagom quotes exclude prices and billing cycles marked as obsolete", () => {
+  const catalog = "https://example.invalid/catalog";
+  const cases = [
+    ["Discount", '<div class="price"><del>$30 USD</del> <ins>From $12 USD / Monthly</ins></div>', "From $12 USD/Monthly", 12],
+    ["Standalone", '<div><s>￥99 起/年</s></div><div>￥39/月</div>', "￥39/月", 39],
+    ["Separate nodes", '<div class="price">Was: <del>$25 USD</del></div><div class="price">Now: $8 USD / Monthly</div>', "$8 USD/Monthly", 8],
+    ["Same amount", '<del><div class="price-amount">$12 USD</div><div class="price-cycle">Annually</div></del><div class="price-amount">$12 USD</div><div>Monthly</div>', "$12 USD/Monthly", 12],
+    ["Free", '<div class="price"><s>$10</s> <ins>$0</ins></div>', "$0", 0],
+    ["Regular", '<div class="price-amount">$15 USD</div><div class="price-cycle">Quarterly</div>', "$15 USD/Quarterly", 15]
+  ];
+  const obsoleteOnly = '<div class="product"><h3>Retired quote</h3><div class="price"><del>$20 USD</del></div></div>';
+  const { products } = runMonitor(cases.map(([name, markup]) =>
+    `<div class="product"><h3>${name}</h3>${markup}</div>`
+  ).join("") + obsoleteOnly, { id: "offline", provider: "Synthetic", url: catalog, finalUrl: catalog });
+  const rows = Object.fromEntries(products.map(({ name, price, priceValue }) => [name, [price, priceValue]]));
+  assert.deepEqual(rows, Object.fromEntries(cases.map(([name, , price, amount]) => [name, [price, amount]])));
+  assert.doesNotMatch(products.find((row) => row.name === "Discount").note, /\$30/);
+});
