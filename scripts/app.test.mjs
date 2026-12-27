@@ -33,6 +33,7 @@ function installPage(t) {
     dataset: { get() { return Object.fromEntries(Object.entries(this.attributes).filter(([key]) => key.startsWith("data-")).map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase()), value])); } },
     style: { get() { if (!styles.has(this)) styles.set(this, {}); return styles.get(this); } },
     open: { get() { return this.hasAttribute("open"); } },
+    scrollIntoView: { value() {} },
     showModal: { value() { this.setAttribute("open", ""); } },
     close: { value() { this.removeAttribute("open"); } },
     addEventListener: { value(event, handler) { if (!handlers.has(this)) handlers.set(this, {}); handlers.get(this)[event] = handler; } }
@@ -468,6 +469,42 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     for (const key of Object.keys(choices)) assert.equal(page.document.querySelector(`[data-filter-${key}]`).value, "all", key);
     assert.equal(page.text("[data-result-count]"), "显示 1 / 1 条");
     assert.match(page.text("[data-products]"), /Vendor B/);
+  });
+
+  await t.test("a category survives an unavailable snapshot until a successful refresh removes it", async () => {
+    const home = { ...payload.products[0], id: "home-plan", name: "Home broadband plan" };
+    const other = { ...payload.products[0], id: "other-plan", name: "Other plan" };
+    const reload = async (kind, products) => {
+      page.click("[data-refresh]");
+      await settle(kind, products && {
+        ...payload,
+        summary: { ...payload.summary, total: products.length, available: products.length },
+        products
+      });
+    };
+
+    await reload("success", [home, other]);
+    page.click('.cat[data-category="home"]');
+    assert.equal(page.text("[data-title-category]"), "真家宽");
+    for (const kind of ["http", "network"]) {
+      await reload(kind);
+      for (const view of ["[data-products]", "[data-mobile-products]"]) {
+        assert.match(page.text(view), /当前库存未知/);
+        assert.doesNotMatch(page.text(view), /Home broadband plan/);
+      }
+    }
+
+    await reload("success", [other, home]);
+    assert.equal(page.text("[data-title-category]"), "真家宽");
+    assert.ok(page.document.querySelector('.cat[data-category="home"]').classList.contains("is-active"));
+    for (const view of ["[data-products]", "[data-mobile-products]"]) {
+      assert.match(page.text(view), /Home broadband plan/);
+      assert.doesNotMatch(page.text(view), /Other plan/);
+    }
+
+    await reload("success", [other]);
+    assert.equal(page.text("[data-title-category]"), "全部产品");
+    assert.match(page.text("[data-products]"), /Other plan/);
   });
 
   const compareProducts = ["Old A", "Old B"].map(name => ({ ...payload.products[0], name, id: name }));

@@ -329,7 +329,8 @@ function renderCounts() {
     if (category !== "all") setHidden(`[data-category="${category}"]`, count === 0);
   }
 
-  if (state.activeCategory !== "all" && counts[state.activeCategory] === 0) {
+  // Only a loaded snapshot can establish that a category has disappeared.
+  if (state.payload && state.activeCategory !== "all" && counts[state.activeCategory] === 0) {
     state.activeCategory = "all";
   }
   syncActiveCategory();
