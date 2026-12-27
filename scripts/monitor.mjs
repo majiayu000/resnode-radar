@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
+import { validateSnapshot } from "./snapshot-validation.mjs";
 import { hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
 import { matchSnapshotHeading, statusFromSnapshotStock, stockLabelFromText, stripStockLabels } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
@@ -950,7 +951,19 @@ if (products.length === 0) {
   throw new Error("Monitor produced zero records");
 }
 
+const errors = validateSnapshot(payload, sources);
+if (errors.length) throw new Error(`Monitor snapshot failed validation:\n${errors.join("\n")}`);
+
+// Stage on the destination filesystem: current readers keep the old file,
+// and new readers can only open a complete generation.
 mkdirSync("data", { recursive: true });
-writeFileSync("data/products.json", `${JSON.stringify(payload, null, 2)}\n`);
+const stage = mkdtempSync("data/.resnode-");
+try {
+  const candidate = `${stage}/products.json`;
+  writeFileSync(candidate, `${JSON.stringify(payload, null, 2)}\n`);
+  renameSync(candidate, "data/products.json");
+} finally {
+  rmSync(stage, { recursive: true, force: true });
+}
 console.log(`Wrote data/products.json with ${products.length} records`);
 console.log(JSON.stringify(summary));
