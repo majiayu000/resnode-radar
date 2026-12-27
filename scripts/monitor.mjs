@@ -606,7 +606,11 @@ function readerTargetUrl(source, sourcePageUrl) {
 function readerPathSlug(sourcePageUrl, index) {
   const url = new URL(sourcePageUrl);
   const path = url.pathname.replace(/^\/+|\/+$/g, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-  return `${path || "page"}-${index + 1}`;
+  // Named stores are identified by their path; WHMCS serves different
+  // catalogs from the same cart.php path, selected by a numeric group ID.
+  const gid = url.searchParams.get("gid");
+  const group = /\/cart\.php$/i.test(url.pathname) && gid !== null && /^\d+$/.test(gid) ? `~gid-${gid}` : "";
+  return `${path || "page"}${group}-${index + 1}`;
 }
 
 function parseAaitrReaderSnapshot(source, fetchResult, sourcePageUrl, attempt) {
