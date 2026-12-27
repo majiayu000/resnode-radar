@@ -81,6 +81,13 @@ function stockState(text) {
   return { status: null, label: "", count: null };
 }
 
+// Some Lagom cards nest the live count inside their title (e.g. "UK-ISP-A 6 可用").
+// Keep the original card text for stock detection, but not for the plan's name or fallback ID.
+function nameWithoutStockCount(title) {
+  const suffix = title.match(/\s+(\+?\d[\d,，]*\s*可用)$/);
+  return suffix && stockState(suffix[1]).count !== null ? title.slice(0, suffix.index) : title;
+}
+
 function orderLink(card, baseUrl, absoluteUrl, cleanText) {
   const links = card.querySelectorAll("a");
   for (const link of links) {
@@ -115,7 +122,8 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
   cards.forEach((card, index) => {
     const lines = nodeLines(card, cleanText);
     const text = cleanText(lines.join(" "));
-    const name = firstText(card, source.nameSelector ?? defaultNameSelector, cleanText) || lines[0] || "";
+    const heading = firstText(card, source.nameSelector ?? defaultNameSelector, cleanText) || lines[0] || "";
+    const name = nameWithoutStockCount(heading);
     const price = extractPrice(card, text, cleanText);
     if (!name || !price || /购买建议|精选|ZoroCare/i.test(name)) return;
 
@@ -138,7 +146,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
     ].filter(Boolean).join(" / "));
     const { region, route } = locationAndRoute(source, features, lines);
     const noteLines = lines
-      .filter((line) => line !== name && line !== price && line !== period)
+      .filter((line) => line !== heading && line !== name && line !== price && line !== period)
       .filter((line) => !/立即购买|立即订购|在线订购|可用|起价/i.test(line))
       .filter((line) => !Object.values(features).includes(line))
       .slice(0, 3);
