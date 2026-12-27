@@ -28,9 +28,16 @@ export function filteredProducts(except = null) {
 }
 
 function comparePrice(a, b) {
-  const left = numericPriceValue(a) ?? Infinity;
-  const right = numericPriceValue(b) ?? Infinity;
-  return left === right ? 0 : left - right;
+  const left = a._recurringQuote;
+  const right = b._recurringQuote;
+  if (left && right) {
+    if (left.group !== right.group) return left.group < right.group ? -1 : 1;
+    return left.monthly - right.monthly;
+  }
+  if (left || right) return left ? -1 : 1;
+  // Non-recurring/ambiguous quotes follow comparable prices but precede
+  // unpriced rows. Don't order unrelated units by the size of their numeral.
+  return Number(numericPriceValue(a) === null) - Number(numericPriceValue(b) === null);
 }
 
 function fetchedAtTime({ fetchedAt }) {
