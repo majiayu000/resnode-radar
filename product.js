@@ -51,7 +51,7 @@ export function statusRank(status) {
 }
 
 export function searchableText(product) {
-  return normalizeSearch([product.provider, product.name, product.region, product.route, product.note, product.evidence].filter(Boolean).join(" "));
+  return normalizeSearch([product.provider, product.name, product.region, product.route, product.hardware, product.bandwidth, product.note, product.evidence].filter(Boolean).join(" "));
 }
 
 export function stableProductKey(product, index) {
