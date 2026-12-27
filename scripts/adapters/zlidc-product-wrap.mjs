@@ -12,7 +12,7 @@ function zlidcFeatureMap(card, cleanText) {
   return out;
 }
 
-export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers) {
+export function parseZlidcProductWrap(source, fetchResult, fetchedAt, helpers) {
   const { cleanText, parsePriceValue, manualConfirmationPattern } = helpers;
   const root = parse(fetchResult.html);
   const cards = root.querySelectorAll(".product-wrap-box");
@@ -38,7 +38,7 @@ export function parseZlidcProductWrap(source, fetchResult, generatedAt, helpers)
       adapter: source.adapter,
       sourceUrl: source.url,
       finalUrl: fetchResult.finalUrl ?? source.url,
-      fetchedAt: generatedAt,
+      fetchedAt,
       httpStatus: fetchResult.statusCode ?? null,
       region: source.regionHint ?? null,
       route,

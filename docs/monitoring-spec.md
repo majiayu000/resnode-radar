@@ -116,6 +116,8 @@ If every attempt fails, output one `blocked` record with `raw.attempts`. Search 
 
 ## Evidence And Risk Contract
 
+A row's `fetchedAt` records when the monitor finished reading the response or rendered page behind that row. Rows parsed from one page share that timestamp. If no response was obtained, it records when the failure was reported. These times describe observation by the monitor, not when the supplier last changed a plan or when a third-party snapshot was originally captured. The top-level `generatedAt` records when the monitor assembled the snapshot after collecting its sources.
+
 Every monitor record must include:
 
 - `evidenceLevel`: one structured badge describing the strongest evidence behind the row, such as precise stock, official order entry, third-party snapshot, direct fetch blocked, unavailable, or fetch error.

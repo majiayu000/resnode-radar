@@ -10,7 +10,6 @@ import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
 import { whmcsCheckout } from "./adapters/whmcs-checkout.mjs";
 
 const sources = JSON.parse(readFileSync("monitor/sources.json", "utf8"));
-const generatedAt = new Date().toISOString();
 const userAgent = "Mozilla/5.0 ResNodeMonitor/0.1 (+https://github.com/majiayu000/resnode-radar)";
 const execFileAsync = promisify(execFile);
 const antiBotPattern = /Just a moment|cf_chl|challenge-platform|Enable JavaScript and cookies|cf-turnstile|正在进行安全验证|Cloudflare Ray ID|cf-mitigated/i;
@@ -208,6 +207,7 @@ async function fetchHtml(source, targetUrl = source.url, restrictAaitr = false) 
       }
       const html = await response.text();
       return {
+        fetchedAt: new Date().toISOString(),
         ok: response.ok,
         statusCode: response.status,
         finalUrl: response.url,
@@ -240,7 +240,7 @@ function baseRecord(source, fetchResult, extra = {}) {
     adapter: source.adapter,
     sourceUrl: source.url,
     finalUrl: fetchResult?.finalUrl ?? source.url,
-    fetchedAt: generatedAt,
+    fetchedAt: fetchResult?.fetchedAt ?? new Date().toISOString(),
     httpStatus: fetchResult?.statusCode ?? null,
     region: source.regionHint ?? null,
     route: source.routeHint ?? null,
@@ -708,6 +708,7 @@ async function renderWithChrome(source, targetUrl, chromeBin) {
     statusCode: null,
     finalUrl: targetUrl,
     headers: {},
+    fetchedAt: new Date().toISOString(),
     html: stdout,
     via: "headless_chrome"
   };
@@ -901,10 +902,10 @@ async function monitorSource(source) {
     if (source.adapter === "vircs_inertia_product") return parseVircs(source, fetchResult);
     if (source.adapter === "whmcs_group") return parseWhmcsGroup(source, fetchResult);
     if (source.adapter === "zlidc_product_wrap") {
-      return parseZlidcProductWrap(source, fetchResult, generatedAt, { cleanText, parsePriceValue, manualConfirmationPattern });
+      return parseZlidcProductWrap(source, fetchResult, fetchResult.fetchedAt, { cleanText, parsePriceValue, manualConfirmationPattern });
     }
     if (source.adapter === "lagom_product_list") {
-      return parseLagomProductList(source, fetchResult, generatedAt, { absoluteUrl, cleanText, nodeLines, parsePriceValue });
+      return parseLagomProductList(source, fetchResult, fetchResult.fetchedAt, { absoluteUrl, cleanText, nodeLines, parsePriceValue });
     }
     throw new Error(`Unsupported adapter: ${source.adapter}`);
   } catch (error) {
@@ -939,7 +940,7 @@ const summary = products.reduce(
 
 const payload = {
   schemaVersion: 1,
-  generatedAt,
+  generatedAt: new Date().toISOString(),
   sourceCount: sources.length,
   summary,
   products
