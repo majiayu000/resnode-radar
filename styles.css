@@ -1566,33 +1566,6 @@ tr.is-open td {
   font-size: 13.5px;
 }
 
-.tool-body code {
-  display: block;
-  padding: 8px 10px;
-  overflow-x: auto;
-  white-space: nowrap;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-xs);
-  color: var(--ink);
-}
-
-button[data-copy] {
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-button[data-copy]:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 /* ===== 指南 ===== */
 .guide {
   padding: 26px 30px;
