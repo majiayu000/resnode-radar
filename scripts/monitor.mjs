@@ -258,7 +258,7 @@ function blockedRecord(source, fetchResult, reason, extra = {}) {
     hardware: null,
     bandwidth: null,
     stockCount: null,
-    orderUrl: source.url,
+    orderUrl: null,
     evidence: reason,
     error: reason,
     ...extra
@@ -275,7 +275,7 @@ function errorRecord(source, fetchResult, error, extra = {}) {
     hardware: null,
     bandwidth: null,
     stockCount: null,
-    orderUrl: source.url,
+    orderUrl: null,
     evidence: error.message,
     error: error.message,
     ...extra
@@ -892,7 +892,7 @@ async function monitorSource(source) {
         hardware: null,
         bandwidth: null,
         stockCount: null,
-        orderUrl: source.url,
+        orderUrl: null,
         evidence: `HTTP request failed with ${fetchResult.statusCode}`,
         error: `HTTP ${fetchResult.statusCode}`
       })];
