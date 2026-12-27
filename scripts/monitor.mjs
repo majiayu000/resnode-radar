@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
 import { hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
-import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
+import { matchSnapshotHeading, statusFromSnapshotStock, stockLabelFromText, stripStockLabels } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
 import { whmcsCheckout } from "./adapters/whmcs-checkout.mjs";
@@ -484,15 +484,9 @@ function firstProductText(node, selectors) {
   return "";
 }
 
-function stockLabelFromText(text) {
-  const match = String(text ?? "").match(/Sold Out|Limited Stock|Plenty in Stock|Out of Stock|In Stock|库存充足|库存不足|已售罄|售罄|缺货|有货|无货/i);
-  return match ? cleanText(match[0]) : "";
-}
-
 function stripStockWords(text) {
   return cleanText(
-    String(text ?? "")
-      .replace(/Sold Out|Limited Stock|Plenty in Stock|Out of Stock|In Stock|库存充足|库存不足|已售罄|售罄|缺货|有货|无货/gi, "")
+    stripStockLabels(cleanText(text))
       .replace(/Order Now|立即购买|加入购物车|Add to Cart/gi, "")
   );
 }
@@ -548,16 +542,16 @@ function parseAaitrStorePage(source, fetchResult, strategy, attempt) {
     const order = card.querySelector('a[href*="cart.php?a=add"], a[href*="/cart.php?a=add"]');
     const orderUrl = absoluteUrl(fetchResult.finalUrl ?? source.url, order?.getAttribute("href"));
     const pid = orderUrl ? new URL(orderUrl).searchParams.get("pid") : null;
-    const stockLabel = stockLabelFromText(fullText);
-    const soldOut = /Sold Out|Out of Stock|已售罄|售罄|缺货|无货/i.test(fullText);
-    const availableSignal = /Limited Stock|Plenty in Stock|In Stock|库存充足|库存不足|有货|Order Now|立即购买/i.test(fullText);
+    const stockLabel = stockLabelFromText(cleanText(fullText));
+    const stockStatus = statusFromSnapshotStock(stockLabel);
+    const availableSignal = stockStatus === "available" || /Order Now|立即购买/i.test(fullText);
     const features = textFeatureMap(fullText);
     const hardware = cleanText([features.CPU, features["内存"] ?? features.RAM, features["硬盘"] ?? features.Disk].filter(Boolean).join(" / "));
     const bandwidth = cleanText([features["带宽"] ?? features.Bandwidth, features["流量"] ?? features.Traffic, features["转发"] ?? features["Port Forwarding"]].filter(Boolean).join(" / "));
     const hasProductSignal = name && (price || stockLabel || orderUrl || /静态家宽|动态NAT|住宅家宽/i.test(fullText));
     if (!hasProductSignal) return;
 
-    const status = soldOut ? "unavailable" : orderUrl || availableSignal ? "available" : "unknown";
+    const status = stockStatus === "unavailable" ? "unavailable" : orderUrl || availableSignal ? "available" : "unknown";
     const statusLabel = status === "available" ? stockLabel || "可订购" : status === "unavailable" ? stockLabel || "售罄" : "未知";
     records.push(baseRecord(source, fetchResult, {
       id: `${source.id}-${pid ? `pid-${pid}` : `idx-${index + 1}`}`,
@@ -625,7 +619,7 @@ function parseAaitrReaderSnapshot(source, fetchResult, sourcePageUrl, attempt) {
   const blocks = [];
   let current = null;
   for (const line of lines) {
-    const header = line.match(/^(.+?)\s+(Sold Out|Limited Stock|Plenty in Stock|Out of Stock|In Stock|库存充足|库存不足|已售罄|售罄|缺货|有货|无货)\s*$/i);
+    const header = matchSnapshotHeading(line);
     if (header && !/^点我查看|^需要实名认证|^静态IP/i.test(line)) {
       if (current) blocks.push(current);
       current = {
