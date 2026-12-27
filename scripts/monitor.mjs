@@ -49,23 +49,23 @@ function numericStockCount(product) {
   return Number.isFinite(value) ? value : null;
 }
 
+function productEvidenceFields(product) {
+  return [
+    product.evidence,
+    product.status,
+    product.statusLabel,
+    product.note,
+    product.name,
+    product.route,
+    product.hardware,
+    product.bandwidth,
+    product.raw?.strategy,
+    product.raw?.stockLabel
+  ].filter(Boolean);
+}
+
 function productEvidenceText(product) {
-  return cleanText(
-    [
-      product.evidence,
-      product.status,
-      product.statusLabel,
-      product.note,
-      product.name,
-      product.route,
-      product.hardware,
-      product.bandwidth,
-      product.raw?.strategy,
-      product.raw?.stockLabel
-    ]
-      .filter(Boolean)
-      .join(" ")
-  );
+  return cleanText(productEvidenceFields(product).join(" "));
 }
 
 function evidenceLevel(product) {
@@ -111,6 +111,18 @@ function hasNatOrSharedIp(product) {
     .some((value) => value && (nat.test(value) || sharedBeforeIp.test(value) || sharedAfterIp.test(value)));
 }
 
+// Ignore only an entire field that explicitly waives an identity check. A
+// qualification in that field or a requirement in another keeps the warning.
+function hasIdentityRequirement(product) {
+  const chineseWaiver = /^(?:无[需须]|不需(?:要)?|不用|免)\s*(?:进行\s*)?(?:实名(?:认证)?|身份认证|认证|KYC)$/i;
+  const englishWaiver = /^(?:no[-\s]+KYC(?:\s+(?:required|needed))?|KYC(?:[-\s]+free|\s+(?:is\s+)?not\s+(?:required|needed)))$/i;
+  return productEvidenceFields(product).some((field) => {
+    const statement = cleanText(field).replace(/[.!。！]+$/, "").trim();
+    return /实名|KYC|需要认证/i.test(statement) &&
+      !chineseWaiver.test(statement) && !englishWaiver.test(statement);
+  });
+}
+
 function riskTags(product) {
   const tags = [];
   const evidence = productEvidenceText(product);
@@ -136,7 +148,7 @@ function riskTags(product) {
   const missingFields = ["region", "route", "hardware", "bandwidth"].filter((field) => !cleanText(product[field]));
   if (missingFields.length > 0) addRiskTag(tags, "incomplete-fields", "字段不完整", "medium");
   if (hasNatOrSharedIp(product)) addRiskTag(tags, "nat-shared", "NAT/共享", "medium");
-  if (/实名|实名认证|KYC|需要认证/i.test(evidence)) addRiskTag(tags, "identity-required", "需要实名", "high");
+  if (hasIdentityRequirement(product)) addRiskTag(tags, "identity-required", "需要实名", "high");
   // LisaHost stores refund terms in a separate WHMCS feature. Match the whole
   // value so “48小时不满意，无条件” is not mistaken for “无”.
   const refundPolicy = cleanText(product.raw?.features?.["退款"]);
