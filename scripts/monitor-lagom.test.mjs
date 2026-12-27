@@ -286,3 +286,19 @@ test("Lagom prices retain the quoted billing cycle without borrowing transfer pe
     assert.equal(product.priceValue, 10, name);
   }
 });
+
+test("Lagom heading counts stay in stock evidence, not names or fallback IDs", () => {
+  for (const [badge, count] of [["6 可用", 6], ["0 可用", 0], ["1,000 可用", 1000]]) {
+    const [plan] = runMonitor(card({ name: `UK-ISP-A <span>${badge}</span>` })).products;
+    assert.equal(plan.name, "UK-ISP-A");
+    assert.equal(plan.id, "yinnet-kr-dual-isp-uk-isp-a");
+    assert.equal(plan.stockCount, count);
+    assert.equal(plan.status, count ? "available" : "unavailable");
+    assert.equal(plan.statusLabel, `${count} 可用`);
+    assert.ok(!plan.note?.includes("UK-ISP-A"));
+  }
+
+  const names = ["Plan 6", "Plan 6 可用 zones", "Plan 1,00 可用", "Plan IPv6 可用"];
+  const { products } = runMonitor(names.map((name) => card({ name })).join(""));
+  assert.deepEqual(products.map((plan) => plan.name).sort(), names.toSorted());
+});
