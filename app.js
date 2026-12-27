@@ -663,33 +663,6 @@ function bindControls() {
     toggleRow(tr);
   });
 
-  document.querySelectorAll("[data-copy]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const command = button.dataset.copy;
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(command);
-        } else {
-          const textarea = document.createElement("textarea");
-          textarea.value = command;
-          textarea.style.position = "fixed";
-          textarea.style.opacity = "0";
-          document.body.append(textarea);
-          textarea.select();
-          document.execCommand("copy");
-          textarea.remove();
-        }
-        const original = button.textContent;
-        button.textContent = "已复制";
-        window.setTimeout(() => {
-          button.textContent = original;
-        }, 1200);
-      } catch {
-        button.textContent = "复制失败";
-      }
-    });
-  });
-
   const toTop = document.querySelector("[data-to-top]");
   if (toTop) {
     window.addEventListener(
