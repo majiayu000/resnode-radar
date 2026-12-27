@@ -217,7 +217,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
         assert.equal(marked[0].getAttribute("aria-sort"), direction);
       }
     };
-    for (const [key, direction] of [["region", "ascending"], ["price", "ascending"], ["stock", "other"]]) {
+    for (const [key, direction] of [["region", "ascending"], ["price", "other"], ["stock", "other"]]) {
       const selector = `th[data-sort-col="${key}"] button`;
       const button = page.document.querySelector(selector);
       assert.ok(button, key);
@@ -458,7 +458,8 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     const products = [
       ["Blank", ""], ["Whitespace", "  "], ["Missing", null], ["Unparseable", "TBD"],
       ["High", 1_000_000], ["Paid", "5"], ["Free", 0]
-    ].map(([name, priceValue]) => ({ ...payload.products[0], id: name, name, priceValue }));
+    ].map(([name, priceValue]) => ({ ...payload.products[0], id: name, name, priceValue,
+      price: ["Free", "Paid", "High"].includes(name) ? `$${priceValue} USD/月` : null }));
     page.click("[data-refresh]");
     await settle("success", { ...payload, summary: { ...payload.summary, total: 7, available: 7 }, products });
 
@@ -472,6 +473,32 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     }
   });
 
+
+  await t.test("price sorting compares recurring quotes only within a currency", async () => {
+    const quotes = [
+      ["usd-month", "$8.00 USD Monthly", 8], ["cny-month", "¥51 CNY/月缴", 51],
+      ["usd-year", "$60 USD/Annually", 60], ["cny-quarter", "¥120 CNY/每季", 120],
+      ["from", "起 ¥1 CNY/每月", 1], ["trial", "¥2 CNY", 2], ["missing", null, null]
+    ];
+    const products = quotes.map(([id, price, priceValue]) => ({ ...payload.products[0], id, name: id, price, priceValue }));
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, summary: { ...payload.summary, total: 7, available: 7 }, products });
+    for (const sort of ["price", "recommend"]) {
+      page.change("[data-sort]", sort);
+      for (const selector of ["[data-products] .prov-sub", "[data-mobile-products] h3"]) {
+        const names = page.document.querySelectorAll(selector).map((n) => n.textContent.trim());
+        assert.deepEqual(names, ["cny-quarter", "cny-month", "usd-year", "usd-month", "from", "trial", "missing"]);
+      }
+    }
+    for (const view of ["[data-products]", "[data-mobile-products]"]) {
+      assert.match(page.text(view), /¥120 CNY\/每季/);
+      assert.match(page.text(view), /月均 40 CNY/);
+    }
+  });
+  await t.test("price controls name the grouping and filter units", () => {
+    assert.match(page.text('[data-sort] option[value="price"]'), /币种.*月均/);
+    assert.match(page.document.querySelector("[data-filter-price]").closest("label").textContent, /原始标价/);
+  });
 
   await t.test("filter counts predict rows in the active category and other filters", async () => {
     const rows = [

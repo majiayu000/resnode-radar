@@ -1,3 +1,4 @@
+import { recurringQuote } from "./price-quote.js";
 import { text, normalizeSearch } from "./util.js";
 import { hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
 
@@ -182,6 +183,7 @@ export function normalizeProduct(product, index) {
     _index: index,
     _stableKey: stableProductKey(product, index),
     _ipType: ipType,
+    _recurringQuote: recurringQuote(product, numericPriceValue(product)),
     _searchText: searchableText(product)
   };
   const evidence = product.evidenceLevel;

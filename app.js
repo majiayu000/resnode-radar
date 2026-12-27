@@ -68,6 +68,15 @@ function displayValue(value, fallback) {
   return hasDisplayValue(value) ? text(value) : fallback;
 }
 
+const monthlyFormat = new Intl.NumberFormat("zh-CN", { maximumSignificantDigits: 6 });
+
+function renderPrice(product) {
+  const original = escapeHtml(displayValue(product.price, "价格未标明"));
+  const quote = product._recurringQuote;
+  if (!quote || quote.months === 1) return original;
+  return `${original} <small>（月均 ${escapeHtml(monthlyFormat.format(quote.monthly))} ${escapeHtml(quote.unit)}）</small>`;
+}
+
 function renderSpecCell(product) {
   const lines = [];
   if (hasDisplayValue(product.hardware)) {
@@ -93,7 +102,7 @@ function detailRowHtml(product) {
             <div><dt>IP 类型</dt><dd>${escapeHtml(product._ipType.label)}</dd></div>
             <div><dt>硬件配置</dt><dd>${escapeHtml(displayValue(product.hardware, "配置未标明"))}</dd></div>
             <div><dt>流量 / 带宽</dt><dd>${escapeHtml(displayValue(product.bandwidth, "流量未标明"))}</dd></div>
-            <div><dt>价格</dt><dd>${escapeHtml(displayValue(product.price, "价格未标明"))}</dd></div>
+            <div><dt>价格</dt><dd>${renderPrice(product)}</dd></div>
             <div><dt>库存</dt><dd>${stock !== null ? escapeHtml(String(stock)) : "未注明"}</dd></div>
             <div><dt>状态</dt><dd>${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</dd></div>
             <div><dt>证据口径</dt><dd>${escapeHtml(product._evidenceBadge.label)}</dd></div>
@@ -145,7 +154,7 @@ function renderTable(animate = false) {
             <td><span class="chip chip-ip ${escapeHtml(ipType.className)}">${escapeHtml(ipType.label)}</span></td>
             <td>${escapeHtml(text(product.route))}</td>
             <td class="cell-spec">${renderSpecCell(product)}</td>
-            <td class="cell-price"><strong>${escapeHtml(displayValue(product.price, "价格未标明"))}</strong></td>
+            <td class="cell-price"><strong>${renderPrice(product)}</strong></td>
             <td class="cell-status">
               <span class="chip chip-status ${escapeHtml(statusClass(product.status))}">${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</span>
               ${renderEvidenceBadge(product)}
@@ -230,7 +239,7 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
             <div><dt>线路</dt><dd>${escapeHtml(text(product.route))}</dd></div>
             <div><dt>配置</dt><dd>${escapeHtml(displayValue(product.hardware, "配置未标明"))}</dd></div>
             <div><dt>流量</dt><dd>${escapeHtml(displayValue(product.bandwidth, "流量未标明"))}</dd></div>
-            <div><dt>价格</dt><dd><strong>${escapeHtml(displayValue(product.price, "价格未标明"))}</strong></dd></div>
+            <div><dt>价格</dt><dd><strong>${renderPrice(product)}</strong></dd></div>
             <div><dt>状态</dt><dd><span class="chip chip-status ${escapeHtml(statusClass(product.status))}">${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</span></dd></div>
             <div><dt>证据</dt><dd>${renderEvidenceBadge(product)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
@@ -457,7 +466,7 @@ function openCompare() {
             <div><dt>线路</dt><dd>${escapeHtml(text(product.route))}</dd></div>
             <div><dt>配置</dt><dd>${escapeHtml(displayValue(product.hardware, "配置未标明"))}</dd></div>
             <div><dt>流量</dt><dd>${escapeHtml(displayValue(product.bandwidth, "流量未标明"))}</dd></div>
-            <div><dt>价格</dt><dd>${escapeHtml(displayValue(product.price, "价格未标明"))}</dd></div>
+            <div><dt>价格</dt><dd>${renderPrice(product)}</dd></div>
             <div><dt>状态</dt><dd>${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</dd></div>
             <div><dt>证据</dt><dd>${escapeHtml(product._evidenceBadge.label)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
@@ -577,7 +586,7 @@ function syncTableSortIndicator() {
   document.querySelectorAll("[data-sort-col]").forEach((th) => {
     const active = th.dataset.sortCol === state.activeSort;
     th.classList.toggle("is-active", active);
-    if (active) th.setAttribute("aria-sort", state.activeSort === "stock" ? "other" : "ascending");
+    if (active) th.setAttribute("aria-sort", state.activeSort === "region" ? "ascending" : "other");
     else th.removeAttribute("aria-sort");
   });
 }
