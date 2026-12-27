@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import { isDisabledOrderLink } from "./whmcs-checkout.mjs";
 
 const defaultCardSelector = ".product, .package";
 const defaultNameSelector = ".package-title, .product-title, h3, h4";
@@ -99,21 +100,25 @@ function nameWithoutStockCount(title) {
   return suffix && stockState(suffix[1]).count !== null ? title.slice(0, suffix.index) : title;
 }
 
-function orderLink(card, baseUrl, absoluteUrl, cleanText) {
+function planLinks(card, baseUrl, absoluteUrl, cleanText) {
+  let disabledUrl = null;
   const links = card.querySelectorAll("a");
   for (const link of links) {
     const text = cleanText(link.text);
     const href = link.getAttribute("href");
     if (!href || href === "#" || /cart\.php\?a=view/i.test(href)) continue;
     if (/立即购买|立即订购|在线订购|Order|Buy|Purchase/i.test(text) || /\/store\//i.test(href)) {
-      return absoluteUrl(baseUrl, href);
+      const url = absoluteUrl(baseUrl, href);
+      if (!isDisabledOrderLink(link)) return { orderUrl: url, identityUrl: url };
+      // A disabled store link can still identify a plan across stock changes.
+      disabledUrl ??= url;
     }
   }
-  return null;
+  return { orderUrl: null, identityUrl: disabledUrl };
 }
 
-function recordId(source, name, orderUrl, index) {
-  const url = orderUrl ? new URL(orderUrl) : null;
+function recordId(source, name, identityUrl, index) {
+  const url = identityUrl ? new URL(identityUrl) : null;
   const path = url?.searchParams.get("rp") ?? url?.pathname;
   const orderSlug = path?.match(/\/store\/[^/]+\/([^/]+)\/?$/i)?.[1];
   if (orderSlug) return `${source.id}:store:${orderSlug}`;
@@ -140,7 +145,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
 
     const { label: priceLabel, period } = quotedPrice(card, lines, price, cleanText);
     const features = lagomFeatureMap(card, lines, cleanText);
-    const orderUrl = orderLink(card, fetchResult.finalUrl ?? source.url, absoluteUrl, cleanText);
+    const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, absoluteUrl, cleanText);
     const stock = stockState(text);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
@@ -163,7 +168,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
       .slice(0, 3);
 
     records.push({
-      id: recordId(source, name, orderUrl, index),
+      id: recordId(source, name, identityUrl, index),
       sourceId: source.id,
       provider: source.provider,
       category: source.category,

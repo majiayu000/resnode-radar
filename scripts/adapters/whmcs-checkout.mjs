@@ -1,3 +1,8 @@
+export function isDisabledOrderLink(link) {
+  return link.hasAttribute("disabled") || link.classList.contains("disabled") ||
+    link.getAttribute("aria-disabled")?.trim().toLowerCase() === "true";
+}
+
 // Only a plan-specific add-to-cart URL supplies a provider PID. Catalog
 // positions are useful within a snapshot, but are not provider identifiers.
 export function whmcsCheckout(card, baseUrl, sourceId, index) {
@@ -9,8 +14,7 @@ export function whmcsCheckout(card, baseUrl, sourceId, index) {
     const pid = url.searchParams.get("pid");
     if (pid && /^\d+$/.test(pid)) {
       // A disabled control identifies the plan, but cannot establish orderability.
-      if (link.hasAttribute("disabled") || link.classList.contains("disabled") ||
-          link.getAttribute("aria-disabled")?.trim().toLowerCase() === "true") {
+      if (isDisabledOrderLink(link)) {
         disabledPid ??= pid;
         continue;
       }
