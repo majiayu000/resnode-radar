@@ -84,7 +84,17 @@ const payload = {
   products: [{ id: "synthetic", sourceId: "test", provider: "Synthetic only", name: "Synthetic product", status: "available", stockCount: 3, orderUrl: "https://example.invalid/order" }]
 };
 
+function assertUnknownCategories(page, distribution) {
+  for (const category of ["all", "home", "residential", "native", "dual-isp", "pending"]) {
+    assert.equal(page.text(`[data-count-${category}]`), "-", category);
+    assert.ok(!page.document.querySelector(`.cat[data-category="${category}"]`).hidden, category);
+  }
+  assert.equal(page.text("[data-ip-dist]"), distribution);
+  assert.equal(page.document.querySelector("[data-ip-dist] .dist-row"), null);
+}
+
 function assertUnavailable(page) {
+  assertUnknownCategories(page, "类型分布未知");
   assert.equal(page.text("[data-monitor-status]"), "本站数据加载失败");
   assert.ok(page.document.querySelector("[data-monitor-status]").classList.contains("has-warning"));
   assert.equal(page.text("[data-trust-state]"), "本站监控数据不可用");
@@ -121,6 +131,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     await new Promise(setImmediate);
   };
   const assertLoading = () => {
+    assertUnknownCategories(page, "等待监控数据");
     assert.equal(page.text("[data-monitor-status]"), "加载监控数据中");
     assert.equal(page.text("[data-trust-freshness]"), "加载中");
     assert.match(page.text("[data-mobile-products]"), /加载监控数据中/);
@@ -129,6 +140,11 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(page.text("[data-result-count]"), "加载中…");
   };
   const assertSuccess = () => {
+    assert.equal(page.text("[data-count-all]"), "1");
+    assert.equal(page.text("[data-count-pending]"), "1");
+    assert.equal(page.text("[data-count-home]"), "0");
+    assert.equal(page.text('[data-ip-dist] [data-category="pending"] .dist-pct'), "100.0%");
+    assert.equal(page.text('[data-ip-dist] [data-category="home"] .dist-pct'), "0.0%");
     page.finishAnimations();
     assert.equal(page.text("[data-monitor-status]"), "监控快照已加载");
     assert.ok(!page.document.querySelector("[data-monitor-status]").classList.contains("has-warning"));
@@ -137,6 +153,9 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.match(page.text("[data-products]"), /Synthetic product/);
     assert.match(page.text("[data-mobile-products]"), /Synthetic product/);
   };
+  await t.test("initial markup keeps category counts unknown before the script runs", () => {
+    assertUnknownCategories(page, "等待监控数据");
+  });
   await import("../app.js");
   await t.test("initial pending request shows loading", assertLoading);
   await t.test("inventory controls keep the loading state until the first snapshot arrives", () => {
