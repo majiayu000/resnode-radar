@@ -174,7 +174,19 @@ export const evidenceSummaryLabels = new Map([
   ["unavailable", "不可订购"], ["blocked", "直连受阻"], ["error", "抓取失败"], ["unverified", "待核验"]
 ]);
 
+// The AaITR Reader adapter can copy its T field into route. A list of
+// endpoint addresses is not routing evidence. Leave the raw record intact.
+function readerEndpointRoute(product) {
+  if (product.adapter !== "aaitr_store" || product.raw?.strategy !== "reader_snapshot") return false;
+  const route = product.route;
+  if (typeof route !== "string" || route !== product.raw.features?.T) return false;
+  const endpoints = route.trim().split(/[\s,，]+/);
+  return endpoints.every((endpoint) => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(endpoint)
+    && endpoint.split(".").every((octet) => Number(octet) <= 255));
+}
+
 export function normalizeProduct(product, index) {
+  if (readerEndpointRoute(product)) product = { ...product, route: null };
   // Earlier snapshots duplicated the Reader's catalog source into orderUrl.
   if (product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot" &&
       product.orderUrl && product.orderUrl === product.raw.sourcePageUrl) {
