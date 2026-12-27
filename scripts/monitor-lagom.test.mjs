@@ -302,3 +302,31 @@ test("Lagom heading counts stay in stock evidence, not names or fallback IDs", (
   const { products } = runMonitor(names.map((name) => card({ name })).join(""));
   assert.deepEqual(products.map((plan) => plan.name).sort(), names.toSorted());
 });
+
+// A shared uplink does not mean the plan shares its IP address. Exercise the
+// published Lagom shape, where bandwidth and IP become one display string.
+test("NAT/shared tags distinguish shared IP addresses from shared plan resources", () => {
+  const cases = [
+    ["HiNet VDS", "600M共享", "独享1个 台湾原生", false],
+    ["Shared CPU VPS", "Shared bandwidth", "Dedicated IPv4", false],
+    ["独享 IP 共享带宽 VPS", "1Gbps", "独享 IPv4", false],
+    ["Unshared VPS", "100Mbps", "Dedicated IPv4", false],
+    ["VPS A", "100Mbps", "共享1 IPv4", true],
+    ["VPS B", "100Mbps", "Shared public IPv4", true],
+    ["VPS C", "100Mbps", "IPv4（共享）", true],
+    ["VPS D", "100Mbps", "Shared", true],
+    ["CGNAT VPS", "100Mbps", "IPv6", true]
+  ];
+  const html = cases.map(([name, bandwidth, ip], i) => `
+    <div class="product"><h3>${name}</h3><div class="price">$10</div>
+      <ul><li>带宽：${bandwidth}</li><li>IP：${ip}</li></ul>
+      <a href="/store/group/plan-${i}">Order</a>
+    </div>`).join("");
+  const { products } = runMonitor(html);
+  assert.equal(products.length, cases.length);
+  for (const [name, bandwidth, ip, expected] of cases) {
+    const row = products.find((p) => p.name === name);
+    assert.equal(row.bandwidth, `${bandwidth} / ${ip}`);
+    assert.equal(row.riskTags.some((tag) => tag.value === "nat-shared"), expected, name);
+  }
+});

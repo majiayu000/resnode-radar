@@ -101,6 +101,17 @@ function addRiskTag(tags, value, label, severity = "medium") {
 
 const manualConfirmationPattern = /预售|pre[-\s]?order|support confirmation|客服确认|人工确认/i;
 
+// Bandwidth, CPU, and storage can all be shared without sharing an address.
+function hasNatOrSharedIp(product) {
+  const ipFields = [product.raw?.features?.IP, product.raw?.features?.["IP Address ISP"]];
+  if (ipFields.some((value) => /^(?:shared|共[享用])$/i.test(cleanText(value)))) return true;
+  const nat = /\b(?:cg|[ds])?nat\d*\b/i;
+  const sharedBeforeIp = /(?:\bshared\b|共[享用])[\s-]*(?:\d+\s*(?:个|個)?\s*)?(?:(?:public|公网|公網)[\s-]*)?ip(?:v[46])?\b/i;
+  const sharedAfterIp = /\bip(?:v[46])?\s*(?:地址|address)?\s*[(（:：]?\s*(?:共[享用]|shared\b)(?=\s*(?:$|[)/,;），；]))/i;
+  return [product.name, product.note, product.route, product.hardware, product.bandwidth, ...ipFields]
+    .some((value) => value && (nat.test(value) || sharedBeforeIp.test(value) || sharedAfterIp.test(value)));
+}
+
 function riskTags(product) {
   const tags = [];
   const evidence = productEvidenceText(product);
@@ -125,8 +136,7 @@ function riskTags(product) {
 
   const missingFields = ["region", "route", "hardware", "bandwidth"].filter((field) => !cleanText(product[field]));
   if (missingFields.length > 0) addRiskTag(tags, "incomplete-fields", "字段不完整", "medium");
-  // NAT-family acronyms are network signals; substrings in Native and International are not.
-  if (/\b(?:cg|[ds])?nat\d*\b|共享|shared/i.test(evidence)) addRiskTag(tags, "nat-shared", "NAT/共享", "medium");
+  if (hasNatOrSharedIp(product)) addRiskTag(tags, "nat-shared", "NAT/共享", "medium");
   if (/实名|实名认证|KYC|需要认证/i.test(evidence)) addRiskTag(tags, "identity-required", "需要实名", "high");
   // LisaHost stores refund terms in a separate WHMCS feature. Match the whole
   // value so “48小时不满意，无条件” is not mistaken for “无”.
