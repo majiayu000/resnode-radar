@@ -90,6 +90,10 @@ Before publication, `npm run monitor:validate` checks that the snapshot contains
 
 The public frontend reads `data/products.json`; it does not contain fallback mock products. If a provider blocks scraping or parsing fails, the generated record must show `blocked` or `error`.
 
+When collection is blocked or fails, new records keep the monitored address in
+`sourceUrl` and leave `orderUrl` null: no checkout was verified. Consumers of
+older snapshots should check `status` before offering a purchase action.
+
 Each generated product record should carry enough evidence for a human reader to
 distinguish:
 

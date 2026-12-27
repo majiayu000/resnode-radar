@@ -222,3 +222,29 @@ for (const [label, total, price, priceValue] of [
     assert.equal(row.riskTags.some((tag) => tag.value === "price-missing"), priceValue === null);
   });
 }
+
+test("failed source records preserve their evidence URL without inventing a checkout URL", () => {
+  const cases = [
+    ["blocked", { status: 403, body: "Cloudflare Ray ID" }, "blocked", 403],
+    ["http", { status: 503, body: "Service Unavailable" }, "error", 503],
+    ["parse", { body: "Not a product page" }, "error", 200],
+    ["transport", { error: "Offline transport failure" }, "error", null],
+    ["healthy", { body: productHtml() }, "available", 200]
+  ];
+  const sources = cases.map(([id]) => ({ id, url: `https://fixture.invalid/products/${id}` }));
+  const routes = Object.fromEntries(sources.map(({ url }, i) => [url, cases[i][1]]));
+  const { payload } = runMonitor(routes, sources[0], sources.slice(1));
+  const bySource = new Map(payload.products.map((row) => [row.sourceId, row]));
+  for (const [i, [id, , status, httpStatus]] of cases.entries()) {
+    const row = bySource.get(id);
+    assert.equal(row.status, status, id);
+    assert.equal(row.httpStatus, httpStatus, id);
+    assert.equal(row.sourceUrl, sources[i].url, id);
+    assert.equal(row.finalUrl, sources[i].url, id);
+    assert.equal(row.orderUrl, status === "available" ? sources[i].url : null, id);
+    if (status !== "available") {
+      assert.equal(row.stockCount, null, id);
+      assert.ok(row.error && row.evidence, id);
+    }
+  }
+});
