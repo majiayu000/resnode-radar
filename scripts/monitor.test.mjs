@@ -619,3 +619,28 @@ test("explicit identity waivers do not produce a required-identity warning", () 
   });
   assert.deepEqual(signals, cases.map(([name, , expected]) => [name, expected ? "high" : null]));
 });
+
+test("Reader rows from different WHMCS catalog groups retain distinct stable IDs", () => {
+  const groups = ["2", "13"].map((gid) => `https://www.aaitr.com/cart.php?gid=${gid}`);
+  const namedStore = `${sourceUrl}?language=english`;
+  const pages = [...groups, namedStore];
+  const routes = {
+    [sourceUrl]: { body: "No product cards" },
+    ...Object.fromEntries(pages.map((page) => [
+      `https://r.jina.ai/${page}`, { body: "Markdown Content:\nBasic In Stock\nPlus Sold Out" }
+    ]))
+  };
+  const readIds = (urls) => {
+    const { products, calls } = runMonitor(routes, {
+      readerSnapshot: { enabled: true, urls }
+    }, { validate: true });
+    assert.deepEqual(calls.map(({ url }) => url), [sourceUrl, ...urls.map((url) => `https://r.jina.ai/${url}`)]);
+    assert.equal(products.length, 6);
+    assert.equal(new Set(products.map(({ id }) => id)).size, 6);
+    return new Map(products.map(({ id, sourceUrl: page, name }) => [`${page}#${name}`, id]));
+  };
+  const ids = readIds(pages);
+  assert.deepEqual(ids, readIds([...pages].reverse()));
+  assert.equal(ids.get(`${namedStore}#Basic`), "offline-aaitr-reader-store-srv-1");
+  assert.equal(ids.get(`${namedStore}#Plus`), "offline-aaitr-reader-store-srv-2");
+});
