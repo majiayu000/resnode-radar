@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
-import { mentionsBlockedFetch } from "../evidence.js";
+import { isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
 import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
@@ -72,7 +72,6 @@ function evidenceLevel(product) {
   const evidence = productEvidenceText(product);
   const stockCount = numericStockCount(product);
   const hasPreciseStock = stockCount !== null;
-  const isSnapshot = /reader_snapshot|third-party|snapshot|第三方|快照/i.test(evidence);
 
   if (product.status === "error" || /\berror\b|抓取失败|fetch failed|timeout/i.test(evidence)) {
     return { value: "error", label: "抓取失败", className: "is-error", rank: 6 };
@@ -83,7 +82,7 @@ function evidenceLevel(product) {
   if (hasPreciseStock) {
     return { value: "stock-count", label: `精确库存 ${stockCount}`, className: "is-count", rank: 1 };
   }
-  if (isSnapshot) {
+  if (isReaderSnapshot(product)) {
     return { value: "snapshot", label: "第三方快照", className: "is-snapshot", rank: 4 };
   }
   if (product.status === "blocked" || mentionsBlockedFetch(evidence)) {
@@ -123,7 +122,7 @@ function riskTags(product) {
     if (product.orderUrl) addRiskTag(tags, "order-only", "仅证明可下单", "medium");
     addRiskTag(tags, "stock-unstated", "库存未明示", "medium");
   }
-  if (/reader_snapshot|third-party|snapshot|第三方|快照/i.test(evidence)) {
+  if (isReaderSnapshot(product)) {
     addRiskTag(tags, "third-party-snapshot", "第三方快照", "high");
   }
   if (blockedOfficialAttempt || product.status === "blocked" || /Cloudflare|challenge|blocked|被阻断|official direct fetch blocked/i.test(evidence)) {

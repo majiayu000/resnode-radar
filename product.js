@@ -1,5 +1,5 @@
 import { text, normalizeSearch } from "./util.js";
-import { mentionsBlockedFetch } from "./evidence.js";
+import { isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
 
 export const statusLabels = {
   available: "可订购",
@@ -129,7 +129,6 @@ export function evidenceBadge(product) {
   const evidence = evidenceText(product);
   const stockCount = numericStockCount(product);
   const hasPreciseStock = stockCount !== null;
-  const isSnapshot = /reader_snapshot|third-party|snapshot|快照/i.test(evidence);
 
   if (product.status === "error" || /\berror\b|抓取失败|fetch failed|timeout/i.test(evidence)) {
     return { value: "error", label: "抓取失败", className: "is-error" };
@@ -140,7 +139,7 @@ export function evidenceBadge(product) {
   if (hasPreciseStock) {
     return { value: "stock-count", label: `精确库存 ${stockCount}`, className: "is-count" };
   }
-  if (isSnapshot) {
+  if (isReaderSnapshot(product)) {
     return { value: "snapshot", label: "第三方快照", className: "is-snapshot" };
   }
   if (product.status === "blocked" || mentionsBlockedFetch(evidence)) {
