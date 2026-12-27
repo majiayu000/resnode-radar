@@ -297,6 +297,31 @@ test("official product descriptions of snapshot backups do not change the invent
   }
 });
 
+
+test("catalog features are not fetch errors in generated or fallback evidence", () => {
+  const url = "https://fixture.invalid/catalog";
+  const body = `<div id="products">
+    <div class="card"><h4>Compute plan</h4><p>Error-correcting memory included.</p>
+      <a href="/cart.php?a=add&amp;pid=7">Order</a></div>
+    <div class="card"><h4>Storage plan</h4><p>Configurable idle timeout.</p></div>
+  </div>`;
+  const { products, calls } = runMonitor({ [url]: { body } },
+    { adapter: "whmcs_group", provider: "Synthetic", url }, { validate: true });
+  assert.deepEqual(calls.map((call) => call.url), [url]);
+  assert.deepEqual(products.map((row) => [
+    row.name, row.status, row.evidenceLevel.value,
+    normalizeProduct({ ...row, evidenceLevel: undefined }, 0)._evidenceBadge.value
+  ]), [
+    ["Compute plan", "available", "official-order", "official-order"],
+    ["Storage plan", "unknown", "unverified", "unverified"]
+  ]);
+
+  for (const row of [{ status: "error", evidence: "HTTP 503" },
+    { status: "unknown", evidence: "fetch failed: timeout" }]) {
+    assert.equal(normalizeProduct(row, 0)._evidenceBadge.value, "error");
+  }
+});
+
 test("the fallback still recognizes actual blocking evidence", () => {
   for (const record of [
     { status: "blocked" }, { evidence: "HTTP 403 Forbidden" },

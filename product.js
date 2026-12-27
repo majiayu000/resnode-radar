@@ -1,5 +1,5 @@
 import { text, normalizeSearch } from "./util.js";
-import { isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
+import { hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
 
 export const statusLabels = {
   available: "可订购",
@@ -130,7 +130,7 @@ export function evidenceBadge(product) {
   const stockCount = numericStockCount(product);
   const hasPreciseStock = stockCount !== null;
 
-  if (product.status === "error" || /\berror\b|抓取失败|fetch failed|timeout/i.test(evidence)) {
+  if (hasFetchError(product)) {
     return { value: "error", label: "抓取失败", className: "is-error" };
   }
   if (product.status === "unavailable" || stockCount === 0) {
