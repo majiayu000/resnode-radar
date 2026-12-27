@@ -277,6 +277,26 @@ test("numeric WHMCS product IDs do not turn an official order link into blocked 
   }
 });
 
+test("official product descriptions of snapshot backups do not change the inventory source", () => {
+  const catalogUrl = "https://fixture.invalid/catalog";
+  const body = `<div id="products">
+    <div class="card"><h4>Backup plan</h4><p>Weekly disk snapshots included.</p>
+      <a href="/cart.php?a=add&amp;pid=7">Order</a></div>
+    <div class="card"><h4>Storage plan</h4><p>可使用第三方工具创建磁盘快照。</p></div>
+  </div>`;
+  const { products, calls } = runMonitor({ [catalogUrl]: { body } },
+    { adapter: "whmcs_group", provider: "Synthetic", url: catalogUrl }, { validate: true });
+  assert.deepEqual(calls.map(({ url }) => url), [catalogUrl]);
+  assert.deepEqual(products.map((row) => [row.name, row.status, row.evidenceLevel.value]), [
+    ["Backup plan", "available", "official-order"], ["Storage plan", "unknown", "unverified"]
+  ]);
+  for (const row of products) {
+    assert.ok(!row.riskTags.some(({ value }) => value === "third-party-snapshot"), row.name);
+    assert.equal(normalizeProduct({ ...row, evidenceLevel: undefined }, 0)._evidenceBadge.value,
+      row.evidenceLevel.value, row.name);
+  }
+});
+
 test("the fallback still recognizes actual blocking evidence", () => {
   for (const record of [
     { status: "blocked" }, { evidence: "HTTP 403 Forbidden" },
@@ -417,6 +437,10 @@ test("Reader stock headings carry the matching catalog source, never a checkout 
     assert.ok(!plan.riskTags.some(({ value }) => value === "order-only"));
   }
   assert.equal(products[0].evidenceLevel.value, "snapshot");
+  assert.ok(products.every((plan) => plan.riskTags.some(({ value }) => value === "third-party-snapshot")));
+  const withoutBadge = { ...products[0], evidenceLevel: undefined };
+  assert.equal(normalizeProduct(withoutBadge, 0)._evidenceBadge.value, "snapshot");
+  assert.equal(normalizeProduct({ ...withoutBadge, raw: undefined }, 0)._evidenceBadge.value, "snapshot");
   assert.ok(products[0].riskTags.some(({ value }) => value === "stock-unstated"));
 });
 
