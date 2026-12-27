@@ -144,7 +144,7 @@ function recordId(source, name, identityUrl, index) {
   return slug ? `${source.id}-${slug}` : `${source.id}:card:${index + 1}`;
 }
 
-export function parseLagomProductList(source, fetchResult, generatedAt, helpers) {
+export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
   const { absoluteUrl, cleanText, nodeLines, parsePriceValue } = helpers;
   const root = parse(fetchResult.html);
   const cards = root.querySelectorAll(source.cardSelector ?? defaultCardSelector);
@@ -197,7 +197,7 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
       adapter: source.adapter,
       sourceUrl: source.url,
       finalUrl: fetchResult.finalUrl ?? source.url,
-      fetchedAt: generatedAt,
+      fetchedAt,
       httpStatus: fetchResult.statusCode ?? null,
       region,
       route,
