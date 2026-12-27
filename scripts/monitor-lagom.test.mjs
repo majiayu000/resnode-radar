@@ -369,3 +369,37 @@ test("Lagom price labels distinguish advertised starting prices from fixed quote
     assert.equal(product.priceValue, 10, name);
   }
 });
+
+test("disabled Lagom links preserve plan identity without advertising checkout", () => {
+  const catalog = "https://example.invalid/catalog";
+  const source = { id: "offline", provider: "Synthetic", url: catalog, finalUrl: catalog };
+  const fixtures = [
+    ["Class", "", '<a class="btn disabled" href="/store/test/class">Order</a>'],
+    ["Attribute", "", '<a disabled href="/cart.php?a=add&amp;pid=42">Order</a>'],
+    ["ARIA", "", '<a aria-disabled=" TRUE " href="/store/test/aria">Order</a>'],
+    ["Positive stock", "3 可用", '<a class="disabled" href="/store/test/positive">Order</a>'],
+    ["Sold out", "Sold Out", '<a disabled href="/store/test/sold">Order</a>'],
+    ["Alternative", "", '<a aria-disabled="true" href="/store/test/old">Order</a><a aria-disabled="false" href="/store/test/open">Order</a>'],
+    ["No link", "", ""]
+  ];
+  const { products, summary } = runMonitor(fixtures.map(([name, stock, links]) =>
+    `<div class="product"><h3 class="package-title">${name}</h3><div class="price-amount">$10 USD</div><p>${stock}</p>${links}</div>`
+  ).join(""), source);
+  const rows = new Map(products.map((p) => [p.name, p]));
+  for (const [name, id] of [["Class", "offline:store:class"], ["Attribute", "offline:pid:42"], ["ARIA", "offline:store:aria"], ["No link", "offline-no-link"]]) {
+    const row = rows.get(name);
+    assert.equal(row.id, id);
+    assert.equal(row.status, "unknown", name);
+    assert.equal(row.stockCount, null);
+    assert.equal(row.orderUrl, null);
+    assert.equal(row.evidenceLevel.value, "unverified");
+    assert.ok(!row.riskTags.some((tag) => tag.value === "order-only"));
+  }
+  for (const [name, status, count, badge] of [["Positive stock", "available", 3, "stock-count"], ["Sold out", "unavailable", 0, "unavailable"]]) {
+    const row = rows.get(name);
+    assert.deepEqual([row.status, row.stockCount, row.evidenceLevel.value, row.orderUrl], [status, count, badge, null]);
+  }
+  const open = rows.get("Alternative");
+  assert.deepEqual([open.id, open.orderUrl, open.evidenceLevel.value], ["offline:store:open", new URL("/store/test/open", catalog).href, "official-order"]);
+  assert.deepEqual([summary.total, summary.unknown, summary.available, summary.unavailable], [7, 4, 2, 1]);
+});
