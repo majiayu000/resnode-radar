@@ -86,7 +86,9 @@ function locationAndRoute(source, features, lines) {
     };
   }
   const routeLine = lines.find((line) => /测试\s*IP|NTT|GTT|Cogent|HKC|TM|Tier-1|家宽|ISP/i.test(line));
-  return { region: source.regionHint ?? null, route: source.routeHint ?? routeLine ?? null };
+  // Per-plan route labels are more specific than the source-wide IP category.
+  const cardRoute = features["线路"] ?? features["線路"] ?? features["綫路"];
+  return { region: source.regionHint ?? null, route: cardRoute ?? source.routeHint ?? routeLine ?? null };
 }
 
 function stockState(text) {

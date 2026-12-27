@@ -211,6 +211,24 @@ test("Lagom maps English feature labels regardless of case while retaining their
   assert.equal(product.raw.features["Monthly transfer"], "2 TB");
 });
 
+test("Lagom publishes each card's labeled route ahead of the catalog hint", () => {
+  const catalog = "https://example.invalid/catalog";
+  const source = { url: catalog, finalUrl: catalog, routeHint: "双 ISP 住宅 IP", regionHint: "日本" };
+  const cases = [
+    ["Traditional", "線路：國際綫路", "國際綫路"],
+    ["Simplified", "线路：联通回程", "联通回程"],
+    ["Variant", "綫路：直連", "直連"],
+    ["No route", "存储类型：SSD", source.routeHint]
+  ];
+  const html = cases.map(([name, feature]) =>
+    card({ name }).replace("</ul>", `<li>${feature}</li></ul>`)
+  ).join("");
+  const { products } = runMonitor(html, source);
+  assert.deepEqual(products.map(({ name, route, region }) => [name, route, region]),
+    cases.map(([name, , route]) => [name, route, source.regionHint]));
+  assert.equal(products[0].raw.features["線路"], "國際綫路");
+});
+
 test("ZoroCloud's legacy 4837 catalog uses each card's carrier evidence", () => {
   const sources = JSON.parse(readFileSync(new URL("../monitor/sources.json", import.meta.url), "utf8"));
   const source = sources.find(({ id }) => id === "zoro-us-4837-isp");
