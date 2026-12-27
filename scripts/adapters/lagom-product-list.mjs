@@ -165,16 +165,20 @@ export function parseLagomProductList(source, fetchResult, generatedAt, helpers)
     const stock = stockState(text);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
+    // English labels are parsed case-insensitively. Fold only the display
+    // lookup so raw.features and configured carrier fields retain their spelling.
+    const specs = Object.create(null);
+    for (const [label, value] of Object.entries(features)) specs[label.toLowerCase()] ??= value;
     const hardware = cleanText([
-      features.CPU,
-      features["内存"] ?? features.RAM ?? features["內存"],
-      features["硬盘"] ?? features.Storage ?? features["硬盤"],
-      features["配置"]
+      specs.cpu,
+      specs["内存"] ?? specs.ram ?? specs["內存"],
+      specs["硬盘"] ?? specs.storage ?? specs["硬盤"],
+      specs["配置"]
     ].filter(Boolean).join(" / "));
     const bandwidth = cleanText([
-      features["带宽"] ?? features.Bandwidth ?? features["帶寬"],
-      features["流量"] ?? features["Monthly Transfer"],
-      features.IP
+      specs["带宽"] ?? specs.bandwidth ?? specs["帶寬"],
+      specs["流量"] ?? specs["monthly transfer"],
+      specs.ip
     ].filter(Boolean).join(" / "));
     const { region, route } = locationAndRoute(source, features, lines);
     const noteLines = priceLines

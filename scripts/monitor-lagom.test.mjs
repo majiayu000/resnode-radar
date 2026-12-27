@@ -196,6 +196,21 @@ for (const [format, specs] of [
   });
 }
 
+test("Lagom maps English feature labels regardless of case while retaining their source spelling", () => {
+  const html = card({ name: "Offline fixture", href: "/store/offline/fixture" })
+    .replace("<li>CPU: 1核</li>", [
+      "cpu: 2 cores", "4 GiB ram", "STORAGE: 40 GB", "250 Mbps bAnDwIdTh",
+      "Monthly transfer: 2 TB", "ip: 1 address"
+    ].map((line) => `<li>${line}</li>`).join(""));
+  const { products: [product] } = runMonitor(html);
+  assert.deepEqual([product.hardware, product.bandwidth], [
+    "2 cores / 4 GiB / 40 GB", "250 Mbps / 2 TB / 1 address"
+  ]);
+  assert.equal(product.raw.features.cpu, "2 cores");
+  assert.equal(product.raw.features.bAnDwIdTh, "250 Mbps");
+  assert.equal(product.raw.features["Monthly transfer"], "2 TB");
+});
+
 test("ZoroCloud's legacy 4837 catalog uses each card's carrier evidence", () => {
   const sources = JSON.parse(readFileSync(new URL("../monitor/sources.json", import.meta.url), "utf8"));
   const source = sources.find(({ id }) => id === "zoro-us-4837-isp");
