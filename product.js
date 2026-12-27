@@ -185,6 +185,11 @@ function readerEndpointRoute(product) {
     && endpoint.split(".").every((octet) => Number(octet) <= 255));
 }
 
+function joinSpecValues(...values) {
+  return values.filter((value) => typeof value === "string" && value.trim())
+    .join(" / ").replace(/\s+/g, " ").trim();
+}
+
 // Older YINNET Lagom records retained Traditional Chinese labels in
 // raw.features but omitted them from the displayed hardware and network spec.
 // Recognize that exact old projection; do not overwrite a different or newer
@@ -194,24 +199,43 @@ function restoreLegacyYinnetSpecs(product) {
       product.status === "blocked" || product.status === "error") return product;
   const f = product.raw?.features;
   if (!f || ![f["內存"], f["硬盤"], f["帶寬"]].some((value) => typeof value === "string" && value.trim())) return product;
-  const join = (...values) => values.filter((value) => typeof value === "string" && value.trim())
-    .join(" / ").replace(/\s+/g, " ").trim();
   const memory = f["内存"] ?? f.RAM;
   const disk = f["硬盘"] ?? f.Storage;
   const speed = f["带宽"] ?? f.Bandwidth;
   const traffic = f["流量"] ?? f["Monthly Transfer"];
-  const oldHardware = join(f.CPU, memory, disk, f["配置"]);
-  const oldBandwidth = join(speed, traffic, f.IP);
+  const oldHardware = joinSpecValues(f.CPU, memory, disk, f["配置"]);
+  const oldBandwidth = joinSpecValues(speed, traffic, f.IP);
   const hardware = product.hardware === oldHardware
-    ? join(f.CPU, memory ?? f["內存"], disk ?? f["硬盤"], f["配置"])
+    ? joinSpecValues(f.CPU, memory ?? f["內存"], disk ?? f["硬盤"], f["配置"])
     : product.hardware;
   const bandwidth = product.bandwidth === oldBandwidth
-    ? join(speed ?? f["帶寬"], traffic, f.IP)
+    ? joinSpecValues(speed ?? f["帶寬"], traffic, f.IP)
     : product.bandwidth;
   return { ...product, hardware, bandwidth };
 }
 
+// LisaHost's older WHMCS projection omitted the explicit monthly traffic
+// and NAT port allowances. Recognize both previous display formats because
+// the monthly allowance correction preceded the NAT correction.
+function restoreLegacyLisaHostSpecs(product) {
+  if (product.provider !== "LisaHost" || product.adapter !== "whmcs_group" ||
+      product.status === "blocked" || product.status === "error") return product;
+  const f = product.raw?.features;
+  if (!f) return product;
+  const monthly = typeof f["月流量"] === "string" && f["月流量"].trim()
+    ? "月流量 " + f["月流量"] : null;
+  const ports = typeof f["NAT端口"] === "string" && f["NAT端口"].trim()
+    ? "NAT端口 " + f["NAT端口"] : null;
+  if (!monthly && !ports) return product;
+  const oldBandwidth = joinSpecValues(f["带宽"], f["流量"], f.IP);
+  const withMonthly = joinSpecValues(f["带宽"], f["流量"], monthly, f.IP);
+  if (product.bandwidth !== oldBandwidth && product.bandwidth !== withMonthly) return product;
+  const bandwidth = joinSpecValues(f["带宽"], f["流量"], monthly, f.IP, ports);
+  return bandwidth === product.bandwidth ? product : { ...product, bandwidth };
+}
+
 export function normalizeProduct(product, index) {
+  product = restoreLegacyLisaHostSpecs(product);
   product = restoreLegacyYinnetSpecs(product);
   if (readerEndpointRoute(product)) product = { ...product, route: null };
   // Earlier snapshots duplicated the Reader's catalog source into orderUrl.
