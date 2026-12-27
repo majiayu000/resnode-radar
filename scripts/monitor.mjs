@@ -123,12 +123,16 @@ function hasIdentityRequirement(product) {
   });
 }
 
+function isCatalogAttempt({ strategy }) {
+  return strategy === "direct_http" || strategy === "discovered_http" || strategy === "headless_chrome";
+}
+
 function riskTags(product) {
   const tags = [];
   const evidence = productEvidenceText(product);
   const stockCount = numericStockCount(product);
   const blockedOfficialAttempt = product.raw?.strategy === "reader_snapshot" &&
-    product.raw?.attempts?.some((attempt) => attempt.strategy !== "reader_snapshot" && attempt.outcome === "blocked");
+    product.raw?.attempts?.some((attempt) => isCatalogAttempt(attempt) && attempt.outcome === "blocked");
 
   if (product.status === "available" && stockCount === null) {
     if (product.orderUrl) addRiskTag(tags, "order-only", "仅证明可下单", "medium");
@@ -418,6 +422,7 @@ function summarizeAttempt(strategy, targetUrl, fetchResult, outcome, note) {
   }
   return {
     strategy,
+    fetchedAt: fetchResult?.fetchedAt,
     url: targetUrl,
     finalUrl: fetchResult?.finalUrl ?? targetUrl,
     httpStatus: fetchResult?.statusCode ?? null,
@@ -786,13 +791,11 @@ async function tryAaitrReaderSnapshot(source, sourcePageUrl, attempts) {
 
 async function monitorAaitrStore(source) {
   const attempts = [];
-  let lastFetchResult = null;
   const initialCandidates = orderedUniqueUrls([source.url, ...(source.fallbackUrls ?? [])]);
 
   for (const targetUrl of initialCandidates) {
     try {
       const result = await tryAaitrHttp(source, targetUrl, "direct_http", attempts);
-      lastFetchResult = result.fetchResult ?? lastFetchResult;
       if (result.records?.length) return result.records.map((record) => ({ ...record, raw: { ...record.raw, attempts } }));
     } catch (error) {
       attempts.push(summarizeErrorAttempt("direct_http", targetUrl, error));
@@ -803,7 +806,6 @@ async function monitorAaitrStore(source) {
   for (const targetUrl of discoveredCandidates) {
     try {
       const result = await tryAaitrHttp(source, targetUrl, "discovered_http", attempts);
-      lastFetchResult = result.fetchResult ?? lastFetchResult;
       if (result.records?.length) return result.records.map((record) => ({ ...record, raw: { ...record.raw, attempts } }));
     } catch (error) {
       attempts.push(summarizeErrorAttempt("discovered_http", targetUrl, error));
@@ -829,7 +831,6 @@ async function monitorAaitrStore(source) {
       for (const targetUrl of browserCandidates) {
         try {
           const fetchResult = await renderWithChrome(source, targetUrl, chromeBin);
-          lastFetchResult = fetchResult;
           if (isAntiBotResult(fetchResult)) {
             attempts.push(summarizeAttempt("headless_chrome", targetUrl, fetchResult, "blocked", "rendered anti-bot challenge"));
             continue;
@@ -851,7 +852,6 @@ async function monitorAaitrStore(source) {
     for (const targetUrl of readerCandidates) {
       try {
         const result = await tryAaitrReaderSnapshot(source, targetUrl, attempts);
-        lastFetchResult = result.fetchResult ?? lastFetchResult;
         if (result.records?.length) readerRecords.push(...result.records);
       } catch (error) {
         attempts.push(summarizeErrorAttempt("reader_snapshot", targetUrl, error));
@@ -860,14 +860,21 @@ async function monitorAaitrStore(source) {
     if (readerRecords.length) return readerRecords.map((record) => ({ ...record, raw: { ...record.raw, attempts } }));
   }
 
-  const blocked = attempts.some((attempt) => attempt.outcome === "blocked");
-  const reason = blocked
-    ? `AaITR product data is protected by anti-bot challenge after ${attempts.length} attempt(s)`
-    : `AaITR product parser could not find live product data after ${attempts.length} attempt(s)`;
+  // A Reader or discovery response describes that endpoint, not the official
+  // product page. Keep all attempts, but attribute the terminal row only to
+  // the catalog response supporting its classification.
+  const catalog = attempts.filter(isCatalogAttempt);
+  const blocked = catalog.findLast(({ outcome }) => outcome === "blocked");
+  const observed = blocked ?? catalog.findLast((attempt) => attempt.fetchedAt);
+  const response = observed && {
+    fetchedAt: observed.fetchedAt, finalUrl: observed.finalUrl, statusCode: observed.httpStatus
+  };
   if (blocked) {
-    return [blockedRecord(source, lastFetchResult, reason, { raw: { attempts } })];
+    const reason = `AaITR official catalog returned an anti-bot challenge; see ${attempts.length} attempt(s)`;
+    return [blockedRecord(source, response, reason, { raw: { attempts } })];
   }
-  return [errorRecord(source, null, new Error(reason), { raw: { attempts } })];
+  const reason = `AaITR product parser could not find live product data after ${attempts.length} attempt(s)`;
+  return [errorRecord(source, response, new Error(reason), { raw: { attempts } })];
 }
 
 async function monitorSource(source) {
