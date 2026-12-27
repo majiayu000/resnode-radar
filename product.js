@@ -185,7 +185,34 @@ function readerEndpointRoute(product) {
     && endpoint.split(".").every((octet) => Number(octet) <= 255));
 }
 
+// Older YINNET Lagom records retained Traditional Chinese labels in
+// raw.features but omitted them from the displayed hardware and network spec.
+// Recognize that exact old projection; do not overwrite a different or newer
+// projection or rewrite the historical snapshot.
+function restoreLegacyYinnetSpecs(product) {
+  if (product.provider !== "YINNET" || product.adapter !== "lagom_product_list" ||
+      product.status === "blocked" || product.status === "error") return product;
+  const f = product.raw?.features;
+  if (!f || ![f["內存"], f["硬盤"], f["帶寬"]].some((value) => typeof value === "string" && value.trim())) return product;
+  const join = (...values) => values.filter((value) => typeof value === "string" && value.trim())
+    .join(" / ").replace(/\s+/g, " ").trim();
+  const memory = f["内存"] ?? f.RAM;
+  const disk = f["硬盘"] ?? f.Storage;
+  const speed = f["带宽"] ?? f.Bandwidth;
+  const traffic = f["流量"] ?? f["Monthly Transfer"];
+  const oldHardware = join(f.CPU, memory, disk, f["配置"]);
+  const oldBandwidth = join(speed, traffic, f.IP);
+  const hardware = product.hardware === oldHardware
+    ? join(f.CPU, memory ?? f["內存"], disk ?? f["硬盤"], f["配置"])
+    : product.hardware;
+  const bandwidth = product.bandwidth === oldBandwidth
+    ? join(speed ?? f["帶寬"], traffic, f.IP)
+    : product.bandwidth;
+  return { ...product, hardware, bandwidth };
+}
+
 export function normalizeProduct(product, index) {
+  product = restoreLegacyYinnetSpecs(product);
   if (readerEndpointRoute(product)) product = { ...product, route: null };
   // Earlier snapshots duplicated the Reader's catalog source into orderUrl.
   if (product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot" &&
