@@ -113,6 +113,10 @@ function renderTable(animate = false) {
     node.textContent = categoryNames[state.activeCategory];
   });
   syncTableSortIndicator();
+  if (!state.payload && !dataLoadError) {
+    renderPendingInventory();
+    return;
+  }
   const list = visibleProducts();
   if (list.length === 0) {
     renderEmpty(dataLoadError || "没有符合当前筛选条件的真实监控记录。");
@@ -417,6 +421,12 @@ function renderRing() {
   pctEl.textContent = `${Math.round(pct * 100)}%`;
 }
 
+function renderPendingInventory() {
+  renderSkeleton();
+  renderMobileCards([], "加载监控数据中…");
+  setText("[data-result-count]", "加载中…");
+}
+
 function renderSkeleton() {
   const tableBody = document.querySelector("[data-products]");
   if (!tableBody) return;
@@ -692,9 +702,10 @@ async function loadMonitorData() {
   dataLoadError = "";
   if (!state.payload) {
     renderSummary();
-    renderMobileCards([], "加载监控数据中…");
+    renderPendingInventory();
+  } else {
+    renderSkeleton();
   }
-  renderSkeleton();
   try {
     const response = await fetch(`data/products.json?t=${Date.now()}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
