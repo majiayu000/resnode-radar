@@ -536,3 +536,19 @@ test("explicit compound Lagom fields do not replace CPU, disk, bandwidth or IP q
     first.raw.features["Bandwidth Policy"], first.raw.features.IPv4, first.raw.features.IPv6],
   ["EPYC", "NVMe", "unmetered", "one", "/64"]);
 });
+
+test("Lagom availability ignores stock labels withdrawn with del or s", () => {
+  const cases = [
+    ["Changed A", "<del>8 可用</del> <ins>售罄</ins>", null, "unavailable", 0, "unavailable"],
+    ["Changed B", "<s>Sold Out</s> <ins>4 可用</ins>", null, "available", 4, "stock-count"],
+    ["Withdrawn quantity", "<del><b>8 可用</b></del>", null, "unknown", null, "unverified"],
+    ["Order only", "<s>Sold Out</s>", "/cart.php?a=add&amp;pid=7", "available", null, "official-order"],
+    ["Unchanged", "3 可用", null, "available", 3, "stock-count"]
+  ];
+  const { products, summary } = runMonitor(cases.map(([name, stock, href]) => card({ name, stock, href })).join(""));
+  assert.deepEqual(summary, { total: 5, available: 3, unavailable: 1, unknown: 1, blocked: 0, error: 0 });
+  for (const [name, , , status, count, badge] of cases) {
+    const row = products.find((p) => p.name === name);
+    assert.deepEqual([row?.status, row?.stockCount, row?.evidenceLevel.value], [status, count, badge], name);
+  }
+});
