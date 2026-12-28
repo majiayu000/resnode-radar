@@ -1,4 +1,4 @@
-import { isOfficialAaitrStock } from "./scripts/aaitr-snapshot-stock.mjs";
+import { isOfficialAaitrStock, statusFromSnapshotStock } from "./scripts/aaitr-snapshot-stock.mjs";
 import { recurringQuote } from "./price-quote.js";
 import { text, normalizeSearch } from "./util.js";
 import { blockedFetchEvidence, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
@@ -158,6 +158,22 @@ export function evidenceBadge(product) {
     return { value: "official-order", label: "官方订购入口", className: "is-official" };
   }
   return { value: "unverified", label: "证据待核验", className: "is-unknown" };
+}
+
+// Availability needs a checkout, a known positive quantity, or an observed
+// AaITR plan-level stock signal. A badge alone cannot establish availability.
+export function hasAvailabilityBasis(product) {
+  if (Number.isSafeInteger(product.stockCount) && product.stockCount > 0) return true;
+  if (typeof product.orderUrl === "string" && /^https?:\/\//i.test(product.orderUrl)) {
+    try {
+      if (new URL(product.orderUrl).hostname) return true;
+    } catch { /* An unusable link is not an order path. */ }
+  }
+  if (isOfficialAaitrStock(product)) return true;
+  return product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot"
+    && typeof product.sourceUrl === "string" && Boolean(product.sourceUrl.trim())
+    && product.raw.sourcePageUrl === product.sourceUrl
+    && statusFromSnapshotStock(product.raw.stockLabel) === "available";
 }
 
 export function orderabilityRank(product) {
