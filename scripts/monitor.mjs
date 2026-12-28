@@ -526,8 +526,17 @@ function extractAaitrName(node, index) {
 }
 
 function extractAaitrPrice(text) {
-  const match = String(text ?? "").match(/(?:¥|￥)\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*CNY|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元/i);
-  return match ? cleanText(match[0]) : null;
+  const quote = /^(?:Starting from\s+|起\s*)?(?:[¥￥]\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*CNY|(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*元)(?:\s*\/\s*(?:月|每月|年|每年|monthly|yearly))?$/i;
+  const explicit = new Set();
+  const standalone = new Set();
+  // Other monetary amounts in the card may be fees or optional add-ons.
+  for (const line of String(text ?? "").split(/\r?\n/).map(cleanText)) {
+    const field = line.match(/^(?:价格|價格|Price)\s*[:：]\s*(.+)$/i);
+    const value = field?.[1] ?? line;
+    if (quote.test(value)) (field ? explicit : standalone).add(value);
+  }
+  const candidates = explicit.size ? explicit : standalone;
+  return candidates.size === 1 ? [...candidates][0] : null;
 }
 
 function aaitrProductNodes(root) {
