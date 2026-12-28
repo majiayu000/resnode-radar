@@ -61,6 +61,13 @@ function lagomFeatureMap(card, lines, cleanText) {
   const out = {};
   const candidates = [...card.querySelectorAll(".package-features li, .product-features li, li")].map((li) => cleanText(li.text));
   for (const line of [...candidates, ...lines]) {
+    // An explicit compound label is one key: "CPU Model" must not occupy
+    // the CPU slot. Keep address colons in legacy "IP fe80::1" value lines.
+    const labelled = line.match(/^([\p{L}][\p{L}\p{N}_-]*(?:\s+[\p{L}][\p{L}\p{N}_-]*)*)\s*[:：]\s*(.+)$/u);
+    if (labelled && !/^IP\s+[a-f0-9:]+:[a-f0-9:]+(?:\/\d+)?(?:\s|$)/i.test(line)) {
+      out[cleanText(labelled[1])] ??= cleanText(labelled[2]);
+      continue;
+    }
     const direct = line.match(/^(CPU|内存|內存|硬盘|硬盤|带宽|帶寬|流量|IP|系统|Bandwidth|RAM|Storage|Monthly Transfer)\s*[:：]?\s*(.+)$/i);
     if (direct) {
       out[cleanText(direct[1])] ??= cleanText(direct[2]);
