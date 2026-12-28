@@ -36,7 +36,21 @@ globalThis.fetch = async (input, options, redirects = 0) => {
 };
 `;
 
-function runMonitor(routes, overrides = {}, { validate = false } = {}) {
+// Mock the renderer inside the subprocess. The selected path is deliberately
+// a non-executable fixture, so this test cannot launch an installed browser.
+const mockRenderer = `
+import childProcess from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+const rendered = JSON.parse(readFileSync("renderer.json", "utf8"));
+childProcess.execFile = (file, args, options, callback) => {
+  if (file !== process.env.AAITR_CHROME_BIN) throw new Error("Unexpected subprocess");
+  if (rendered.error) callback(new Error(rendered.error));
+  else callback(null, { stdout: rendered.body, stderr: "" });
+};
+syncBuiltinESMExports();
+`;
+
+function runMonitor(routes, overrides = {}, { validate = false, renderer = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "resnode-monitor-test-"));
   try {
     mkdirSync(join(dir, "monitor"));
@@ -52,10 +66,15 @@ function runMonitor(routes, overrides = {}, { validate = false } = {}) {
     }]));
     writeFileSync(join(dir, "routes.json"), JSON.stringify(routes));
     writeFileSync(join(dir, "calls.json"), "[]");
-    writeFileSync(join(dir, "mock-fetch.mjs"), mockFetch);
+    const rendererPath = join(dir, "renderer.json");
+    if (renderer) writeFileSync(rendererPath, JSON.stringify(renderer));
+    writeFileSync(join(dir, "mock-fetch.mjs"), mockFetch + (renderer ? mockRenderer : ""));
     execFileSync(process.execPath, ["--import", join(dir, "mock-fetch.mjs"), monitorPath], {
       cwd: dir,
-      env: { ...process.env, MONITOR_FETCH_RETRIES: "0", MONITOR_CONCURRENCY: "1" }
+      env: {
+        ...process.env, MONITOR_FETCH_RETRIES: "0", MONITOR_CONCURRENCY: "1",
+        ...(renderer ? { AAITR_CHROME_BIN: rendererPath } : {})
+      }
     });
     if (validate) execFileSync(process.execPath, [fileURLToPath(new URL("./validate-monitor-data.mjs", import.meta.url))], { cwd: dir });
     return {
@@ -239,6 +258,59 @@ for (const [label, routes, extra, status, officialUrl, httpStatus, outcomes] of 
     }
   });
 }
+
+test("completed but unparseable browser DOM remains a catalog observation", () => {
+  const body = "<main>Fixture catalog had no cards</main>";
+  const { products: [row], calls } = runMonitor({
+    [sourceUrl]: { status: 503, body: "Offline fixture" }
+  }, { browserProbe: { enabled: true } }, { renderer: { body }, validate: true });
+  assert.deepEqual(calls.map(({ url }) => url), [sourceUrl]);
+  const [direct, browser] = row.raw.attempts;
+  assert.equal(direct.outcome, "http_error");
+  assert.equal(direct.httpStatus, 503);
+  assert.equal(browser.outcome, "parse_error");
+  assert.match(browser.note, /product blocks not found/);
+  assert.equal(browser.ok, true);
+  assert.equal(browser.bytes, body.length);
+  assert.equal(browser.httpStatus, null);
+  assert.equal(typeof browser.fetchedAt, "string");
+  assert.equal(row.fetchedAt, browser.fetchedAt);
+  assert.equal(row.httpStatus, null);
+  assert.equal(row.status, "error");
+  assert.equal(row.evidenceLevel.value, "error");
+  assert.equal(row.orderUrl, null);
+});
+
+test("browser execution error retains transport diagnostics, not a DOM observation", () => {
+  const { products: [row] } = runMonitor({
+    [sourceUrl]: { status: 503, body: "Offline fixture" }
+  }, { browserProbe: { enabled: true } }, {
+    renderer: { error: "Fixture renderer unavailable" }, validate: true
+  });
+  const [direct, browser] = row.raw.attempts;
+  assert.equal(browser.outcome, "error");
+  assert.equal(browser.ok, false);
+  assert.equal(browser.bytes, 0);
+  assert.equal(browser.fetchedAt, undefined);
+  assert.equal(row.fetchedAt, direct.fetchedAt);
+  assert.equal(row.httpStatus, 503);
+  assert.equal(row.status, "error");
+});
+
+test("an official block still governs after a later unparseable browser DOM", () => {
+  const { products: [row] } = runMonitor({
+    [sourceUrl]: { status: 403, body: "Cloudflare Ray ID" }
+  }, { browserProbe: { enabled: true } }, {
+    renderer: { body: "<main>Fixture catalog had no cards</main>" }, validate: true
+  });
+  const [direct, browser] = row.raw.attempts;
+  assert.equal(browser.outcome, "parse_error");
+  assert.equal(row.fetchedAt, direct.fetchedAt);
+  assert.equal(row.httpStatus, 403);
+  assert.equal(row.status, "blocked");
+  assert.equal(row.evidenceLevel.value, "blocked");
+  assert.equal(row.orderUrl, null);
+});
 
 for (const [label, official, discovery, directBlocked] of [
   ["discovery alone was blocked", noCards, challenge, false],
