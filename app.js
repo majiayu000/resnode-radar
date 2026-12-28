@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { setText, setHidden, countUp, refreshClock, debounce, formatDateTime, formatRelativeAge, timestampAgeMs, text, escapeHtml, safeUrl } from "./util.js";
-import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, evidenceSummaryLabels, statusClass, statusRank, normalizeProduct, numericStockCount } from "./product.js";
+import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, evidenceSummaryLabels, statusClass, statusRank, normalizeProduct, numericStockCount, hasAvailabilityBasis } from "./product.js";
 import { facetValue, filterBaseProducts, filteredProducts, visibleProducts } from "./filter.js";
 
 let dataLoadError = "";
@@ -769,7 +769,13 @@ async function loadMonitorData() {
     const payload = await response.json();
     if (load !== latestLoad) return;
     checkInventoryCounts(payload ?? {});
-    state.products = payload.products.map(normalizeProduct);
+    const products = payload.products.map(normalizeProduct);
+    // Older Reader rows put their catalog in orderUrl. Check the normalized
+    // record, after that link has been restored to its role as a source.
+    if (products.some((row) => row.status === "available" && !hasAvailabilityBasis(row))) {
+      throw new Error("可订购记录缺少订购入口或库存证据");
+    }
+    state.products = products;
     state.payload = payload;
     invalidateComparison();
     renderCounts();

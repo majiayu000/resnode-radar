@@ -231,6 +231,36 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       assertUnavailable(page);
     });
   }
+  await t.test("availability requires an order path, positive count, or observed AaITR stock", async () => {
+    const catalog = "https://example.invalid/catalog";
+    const bare = { ...payload.products[0], stockCount: null, orderUrl: null, sourceUrl: catalog };
+    const reader = { ...bare, adapter: "aaitr_store",
+      raw: { strategy: "reader_snapshot", sourcePageUrl: catalog, stockLabel: "In Stock" } };
+    const official = { ...bare, adapter: "aaitr_store",
+      raw: { strategy: "direct_http", stockBasis: "plan_label", stockLabel: "Plenty in Stock" } };
+    const cases = [
+      ["unsubstantiated status", bare, false],
+      ["badge without an observation", { ...bare, evidenceLevel: { value: "official-order", label: "入口", className: "is-official" } }, false],
+      ["placeholder link", { ...bare, orderUrl: "#" }, false],
+      ["malformed checkout", { ...bare, orderUrl: "https://" }, false],
+      ["legacy sold-out Reader catalog", { ...reader, orderUrl: catalog, raw: { ...reader.raw, stockLabel: "Sold Out" } }, false],
+      ["Reader observation from a different catalog", { ...reader, sourceUrl: catalog + "/other" }, false],
+      ["unconfirmed official label", { ...official, raw: { ...official.raw, stockBasis: undefined } }, false],
+      ["positive quantity without checkout", { ...bare, stockCount: 2 }, true],
+      ["checkout without quantity", { ...bare, orderUrl: "https://example.invalid/cart?pid=1" }, true],
+      ["Reader stock without stored badge", reader, true],
+      ["older Reader catalog plus positive stock", { ...reader, orderUrl: catalog }, true],
+      ["official plan stock without checkout", official, true]
+    ];
+    for (const [name, row, valid] of cases) {
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, products: [row] });
+      page.finishAnimations();
+      assert.equal(page.text("[data-ring-pct]"), valid ? "100%" : "-", name);
+      assert.equal(page.document.querySelectorAll("[data-products] tr[data-key]").length, Number(valid), name);
+      if (!valid) assertUnavailable(page);
+    }
+  });
   await t.test("multiple rows share one source and omitted zero buckets in older summaries stay readable", async () => {
     page.click("[data-refresh]");
     await settle("success", { ...payload, products: [payload.products[0], { ...onlyError, id: "second" }], summary: { total: 2, available: 1, error: 1 } });
@@ -412,6 +442,8 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
         ...payload.products[0], id: `evidence-${i}`, status,
         stockCount: value === "stock-count" ? 3 : value === "unavailable" ? 0 : null,
         orderUrl: value === "official-order" ? "https://example.invalid/order" : null,
+        ...(value === "snapshot" ? { adapter: "aaitr_store", sourceUrl: "https://example.invalid/catalog",
+          raw: { strategy: "reader_snapshot", sourcePageUrl: "https://example.invalid/catalog", stockLabel: "In Stock" } } : {}),
         evidenceLevel: { value, label, className: "is-test" }
       }));
       const summary = { total: products.length, available: 0, unknown: 0, unavailable: 0, blocked: 0, error: 0 };
@@ -439,7 +471,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       ...["unavailable", "unknown", "blocked", "error"].map((status) => ({
         status, orderUrl, sourceUrl, label: "查看源", href: sourceUrl
       })),
-      { status: "available", sourceUrl, label: "查看源", href: sourceUrl },
+      { status: "available", stockCount: 3, sourceUrl, label: "查看源", href: sourceUrl },
       { status: "unknown", orderUrl, finalUrl, label: "查看源", href: finalUrl }
     ];
     for (const { label, href, ...fields } of cases) {
