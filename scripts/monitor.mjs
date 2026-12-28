@@ -283,7 +283,22 @@ function extractInertiaPage(html) {
   const root = parse(html);
   const script = root.querySelector('script[data-page="app"][type="application/json"]');
   if (!script) throw new Error("VIRCS Inertia JSON script not found");
-  return JSON.parse(script.text);
+  // Keep the original inventory token: JSON numbers can round before validation.
+  return JSON.parse(script.text, (key, value, context) =>
+    key === "available" && typeof value === "number" ? context.source : value);
+}
+
+function vircsStockCount(token) {
+  if (typeof token !== "string") return null;
+  const parts = /^[+-]?(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(token.trim());
+  if (!parts) return null;
+  const count = Number(token);
+  if (!Number.isSafeInteger(count) || count < 0) return null;
+  const [, whole, fraction = "", exponent = "0"] = parts;
+  // Any nonzero digit to the right of the shifted decimal point is fractional,
+  // even if Number() rounded it away or underflowed to zero.
+  const places = fraction.length - Number(exponent);
+  return places > 0 && /[1-9]/.test((whole + fraction).slice(-places)) ? null : count;
 }
 
 function parseVircs(source, fetchResult) {
@@ -307,9 +322,8 @@ function parseVircs(source, fetchResult) {
   }
   const name = cleanText(product.name);
   if (typeof product.name !== "string" || !name) throw new Error("VIRCS product name missing or empty");
-  const available = Number(data.available);
-  // Reject imprecise counts here so only this source fails, not the published snapshot.
-  if (!["number", "string"].includes(typeof data.available) || !cleanText(data.available) || !Number.isSafeInteger(available) || available < 0) {
+  const available = vircsStockCount(data.available);
+  if (available === null) {
     throw new Error("VIRCS props.data.available missing or invalid");
   }
 
