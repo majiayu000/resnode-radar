@@ -1,10 +1,11 @@
 import { parse } from "node-html-parser";
+import { currencies } from "../../price-quote.js";
 import { parseWebOrderUrl } from "../../evidence.js";
 import { isDisabledOrderLink } from "./whmcs-checkout.mjs";
 
 const defaultCardSelector = ".product, .package";
 const defaultNameSelector = ".package-title, .product-title, h3, h4";
-const pricePattern = /(?:¥|￥|\$)\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*(?:CNY|USD|CAD|元)?|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元/i;
+const pricePattern = new RegExp(String.raw`[$¥￥€£]\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*(?:(?:${currencies})(?![A-Za-z])|元)?|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元`, "i");
 const stockPattern = /([+-]?[\d.][\d.,，]*)\s*可用|Sold Out|Out of Stock|缺货中|缺货|售罄|已售罄/gi;
 
 function firstText(card, selectors, cleanText) {
@@ -41,7 +42,7 @@ const standaloneCycle = /^(?:\/\s*)?(每[月季年]|(?:半年|[月季年])(?:[�
 // A second currency amount (with either a symbol or a code) is still part
 // of the observed quote. A bare upper bound is only recognized for ranges
 // when it ends the line or is followed by an existing billing-period label.
-const nextMoneyAmount = /^(?:(?:[$¥￥]|(?:CNY|USD|CAD)\b)\s*\d[\d,.]*|\d[\d,.]*\s*(?:CNY|USD|CAD|元)(?![A-Za-z]))/i;
+const nextMoneyAmount = new RegExp(String.raw`^(?:(?:[$¥￥€£]|(?:${currencies})\b)\s*\d[\d,.]*|\d[\d,.]*\s*(?:${currencies}|元)(?![A-Za-z]))`, "i");
 
 function isCompoundPrice(after) {
   const range = after.match(/^(?:[-–—~～至到]|\bto\b)\s*(.+)$/i)?.[1];
