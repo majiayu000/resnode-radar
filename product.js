@@ -265,6 +265,15 @@ export function normalizeProduct(product, index) {
       riskTags: Array.isArray(product.riskTags) ? product.riskTags.filter((tag) => tag?.value !== "order-only") : product.riskTags };
   }
   const ipType = inferIpType(product);
+  // These older catalogs put their IP category in route. Keep that signal
+  // for IP classification, but show and index the plan's recorded route.
+  if (product.provider === "YINNET" && product.adapter === "lagom_product_list" &&
+      ["yinnet-kr-dual-isp", "yinnet-jp-dual-isp"].includes(product.sourceId) &&
+      product.status !== "blocked" && product.status !== "error" && product.route === "双 ISP 住宅 IP") {
+    const f = product.raw?.features;
+    const route = f?.["线路"] ?? f?.["線路"] ?? f?.["綫路"];
+    if (typeof route === "string" && route.trim()) product = { ...product, route: route.trim() };
+  }
   const normalized = {
     ...product,
     _index: index,
