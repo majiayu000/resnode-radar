@@ -563,6 +563,19 @@ function aaitrProductNodes(root) {
   return nodes;
 }
 
+// A separate, explicitly named add-on can be unavailable while its plan is
+// available (and vice versa). Ignore only a whole add-on status statement;
+// mixed or unrecognized warnings retain the conservative negative precedence.
+function isAaitrAddonStockLine(line, name) {
+  const label = stockLabelFromText(line);
+  if (!label) return false;
+  const offset = line.indexOf(label);
+  const subject = line.slice(0, offset).trim().replace(/[\s:：]+$/, "");
+  if (subject === name || !/^(?:\s+for now)?[.!。！]?$/i.test(line.slice(offset + label.length))) return false;
+  return /^(?:(?:optional|additional|extra|add-on)\s+)+(?:IPs?|IPv[46]|IP(?:v[46])? addresses|volumes?|backups?|ports?|storage)(?:\s+(?:are|is))?$/i.test(subject)
+    || /^(?:可[选選]|[额額]外|附加|加[购購])\s*(?:IP(?:v[46])?|硬[盘盤]|端口|[备備]份)$/i.test(subject);
+}
+
 function parseAaitrStorePage(source, fetchResult, strategy, attempt) {
   if (isAntiBotResult(fetchResult)) return [];
 
@@ -576,10 +589,11 @@ function parseAaitrStorePage(source, fetchResult, strategy, attempt) {
     const name = extractAaitrName(card, index);
     const price = extractAaitrPrice(fullText);
     const { id, pid, orderUrl } = whmcsCheckout(card, fetchResult.finalUrl ?? source.url, source.id, index);
-    const stockLabel = stockLabelFromText(cleanText(fullText));
+    const lines = nodeLines(card);
+    const stockLabel = stockLabelFromText(lines.filter((line) => !isAaitrAddonStockLine(line, name)).join(" "));
     const stockStatus = statusFromSnapshotStock(stockLabel);
     // A sales phrase or an add-on's availability is not the plan's stock signal.
-    const planStock = stockStatus === "available" && nodeLines(card).some((line) => {
+    const planStock = stockStatus === "available" && lines.some((line) => {
       if (line === stockLabel) return true;
       const heading = matchSnapshotHeading(line);
       return heading && stripStockWords(heading[1]) === name && heading[2] === stockLabel;
