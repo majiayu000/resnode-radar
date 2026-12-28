@@ -94,8 +94,12 @@ function renderSpecCell(product) {
   return lines.length > 0 ? lines.join("") : '<span class="spec-empty">规格未标明</span>';
 }
 
-function detailRowHtml(product) {
+function renderStockRow(product) {
   const stock = numericStockCount(product);
+  return `<div><dt>库存</dt><dd>${stock !== null ? escapeHtml(String(stock)) : "未注明"}</dd></div>`;
+}
+
+function detailRowHtml(product) {
   const sourceHref = safeUrl(product.sourceUrl || product.finalUrl);
   return `
     <tr class="row-detail">
@@ -109,7 +113,7 @@ function detailRowHtml(product) {
             <div><dt>硬件配置</dt><dd>${escapeHtml(displayValue(product.hardware, "配置未标明"))}</dd></div>
             <div><dt>流量 / 带宽</dt><dd>${escapeHtml(displayValue(product.bandwidth, "流量未标明"))}</dd></div>
             <div><dt>价格</dt><dd>${renderPrice(product)}</dd></div>
-            <div><dt>库存</dt><dd>${stock !== null ? escapeHtml(String(stock)) : "未注明"}</dd></div>
+            ${renderStockRow(product)}
             <div><dt>状态</dt><dd>${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</dd></div>
             <div><dt>证据口径</dt><dd>${escapeHtml(product._evidenceBadge.label)}</dd></div>
             <div><dt>风险标签</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
@@ -247,6 +251,7 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
             <div><dt>配置</dt><dd>${escapeHtml(displayValue(product.hardware, "配置未标明"))}</dd></div>
             <div><dt>流量</dt><dd>${escapeHtml(displayValue(product.bandwidth, "流量未标明"))}</dd></div>
             <div><dt>价格</dt><dd><strong>${renderPrice(product)}</strong></dd></div>
+            ${renderStockRow(product)}
             <div><dt>状态</dt><dd><span class="chip chip-status ${escapeHtml(statusClass(product.status))}">${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</span></dd></div>
             <div><dt>证据</dt><dd>${renderEvidenceBadge(product)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
@@ -493,6 +498,7 @@ function openCompare() {
             <div><dt>配置</dt><dd>${escapeHtml(displayValue(product.hardware, "配置未标明"))}</dd></div>
             <div><dt>流量</dt><dd>${escapeHtml(displayValue(product.bandwidth, "流量未标明"))}</dd></div>
             <div><dt>价格</dt><dd>${renderPrice(product)}</dd></div>
+            ${renderStockRow(product)}
             <div><dt>状态</dt><dd>${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</dd></div>
             <div><dt>证据</dt><dd>${escapeHtml(product._evidenceBadge.label)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
