@@ -66,7 +66,7 @@ export function stableProductKey(product, index) {
     product.orderUrl || product.sourceUrl,
     index
   ]
-    .map((part) => encodeURIComponent(text(part, "")))
+    .map((part) => encodeURIComponent(text(part, "").toWellFormed()))
     .join("|");
 }
 
