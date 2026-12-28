@@ -323,7 +323,9 @@ function bindRowSelection() {
 
 function syncActiveCategory() {
   document.querySelectorAll("[data-category]").forEach((item) => {
-    item.classList.toggle("is-active", item.dataset.category === state.activeCategory);
+    const active = item.dataset.category === state.activeCategory;
+    item.classList.toggle("is-active", active);
+    item.setAttribute("aria-pressed", String(active));
   });
 }
 
