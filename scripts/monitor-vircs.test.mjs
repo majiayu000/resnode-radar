@@ -130,6 +130,36 @@ for (const available of [0, 3, "0", "3"]) {
   });
 }
 
+test("VIRCS does not round a fractional inventory token into a stock observation", () => {
+  // Tokens are literal JSON, including quoted numeric strings and unquoted
+  // numbers: JSON.stringify(Number(token)) would erase the defect in the fixture.
+  const cases = [
+    ["1.0000000000000001", null], ['"1.0000000000000001"', null],
+    ["9007199254740990.5", null], ['"9007199254740990.5"', null],
+    ["1e-999", null], ['"1e-999"', null], ["-1e-999", null], ['"0x10"', null],
+    ["3", 3], ['" 003 "', 3], ["3.00", 3], ['"+3.00"', 3], ["30e-1", 3],
+    ["0.001e3", 1], ['"0.000e-999"', 0], ["0", 0], ["9007199254740991", Number.MAX_SAFE_INTEGER]
+  ];
+  const sources = cases.map((_, i) => ({ id: "case-" + i, url: "https://fixture.invalid/products/case-" + i }));
+  const routes = Object.fromEntries(cases.map(([token], i) => [sources[i].url, {
+    body: productHtml({ data: product, available: "TOKEN" }).replace('"TOKEN"', token)
+  }]));
+  const { payload } = runMonitor(routes, sources[0], sources.slice(1));
+  const bySource = new Map(payload.products.map((row) => [row.sourceId, row]));
+  for (const [i, [token, count]] of cases.entries()) {
+    const row = bySource.get(sources[i].id);
+    assert.equal(row.stockCount, count, token);
+    assert.equal(row.status, count === null ? "error" : count === 0 ? "unavailable" : "available", token);
+    assert.equal(row.httpStatus, 200, token);
+    assert.equal(row.finalUrl, sources[i].url, token);
+    if (count === null) {
+      assert.equal(row.orderUrl, null, token);
+      assert.equal(row.evidenceLevel.value, "error", token);
+      assert.match(row.evidence, /available/i, token);
+    }
+  }
+});
+
 test("an unsafe VIRCS count cannot block publication of a healthy sibling", () => {
   const sources = ["unsafe-number", "unsafe-text", "healthy"].map((id) => ({
     id, url: `https://fixture.invalid/products/${id}`
