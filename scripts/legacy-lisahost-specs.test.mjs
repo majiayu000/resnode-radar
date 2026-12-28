@@ -32,3 +32,25 @@ test("only known historical LisaHost network projections restore explicit allowa
   assert.match(normalizeProduct(base, 0)._searchText, /月流量 500gb/);
   assert.match(normalizeProduct(base, 0)._searchText, /nat端口 2 tcp\/udp/);
 });
+
+test("historical LisaHost restrictions receive a single evidence-backed risk tag", () => {
+  const warning = { value: "refund-limited", label: "退款限制", severity: "medium" };
+  const other = { value: "order-only", label: "仅证明可下单", severity: "medium" };
+  const none = { value: "no-extra-risk", label: "未见额外风险", severity: "low" };
+  const row = (refund, changes = {}) => ({ provider: "LisaHost", adapter: "whmcs_group",
+    status: "available", riskTags: [other], raw: { features: { 退款: refund } }, ...changes });
+  for (const terms of ["无", "特殊产品，无", "特殊产品，仅退网站余额", " 特殊产品 , 仅退网站余额 "]) {
+    const source = row(terms, { riskTags: [other, none] });
+    const view = normalizeProduct(source, 0);
+    assert.deepEqual(view.riskTags, [other, warning]);
+    assert.deepEqual(normalizeProduct(view, 0).riskTags, view.riskTags);
+    assert.deepEqual(source.riskTags, [other, none]);
+    assert.equal(view.raw, source.raw);
+  }
+  for (const sample of [
+    row("48小时不满意，无条件"), row(""), row(null), row({}), row("并非无退款"),
+    row("无", { provider: "Other" }), row("无", { adapter: "other" }),
+    row("无", { status: "error" }), row("无", { status: "blocked" }),
+    row("无", { riskTags: undefined }), row("无", { riskTags: [other, warning] })
+  ]) assert.deepEqual(normalizeProduct(sample, 0).riskTags, sample.riskTags);
+});
