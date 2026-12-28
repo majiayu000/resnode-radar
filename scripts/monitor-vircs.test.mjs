@@ -306,3 +306,39 @@ test("VIRCS counts only explicitly payable stocked plans as available", () => {
     assert.equal(row.riskTags.some((tag) => tag.value === "unknown-status"), status === "unknown", id);
   }
 });
+
+test("VIRCS never attributes another numeric product's inventory to the configured SKU", () => {
+  // [configured path, observed path, payload ID, stock, expected status]
+  const cases = [
+    ["11", "11?lang=en", 11, 4, "available"],
+    ["12", "12", 99, 5, "error"],
+    ["13", "91", 91, 8, "error"],
+    ["14", "92", 92, 0, "error"],
+    ["15", "93", 15, 6, "error"],
+    ["16", "016/?lang=en", "016", 2, "available"],
+    ["legacy", "legacy", "legacy-plan", 2, "available"],
+    ["17", "17", null, 4, "available"],
+    ["18", "18", [18], 7, "error"],
+    ["19", "19", 19, 0, "unavailable"]
+  ];
+  const base = "https://fixture.invalid/products/";
+  const sources = cases.map(([id]) => ({ id, url: base + id }));
+  const routes = {};
+  for (const [id, final, productId, available] of cases) {
+    if (id !== final) routes[base + id] = { status: 302, location: base + final };
+    routes[base + final] = { body: productHtml({ data: { ...product, id: productId }, available }) };
+  }
+  const { payload } = runMonitor(routes, sources[0], sources.slice(1));
+  assert.deepEqual(payload.summary, { total: 10, available: 4, unavailable: 1, unknown: 0, blocked: 0, error: 5 });
+  const bySource = new Map(payload.products.map((row) => [row.sourceId, row]));
+  for (const [id, final, , count, status] of cases) {
+    const row = bySource.get(id);
+    assert.equal(row.status, status, id);
+    assert.equal(row.httpStatus, 200, id);
+    assert.equal(row.sourceUrl, base + id, id);
+    assert.equal(row.finalUrl, base + final, id);
+    assert.equal(row.stockCount, status === "error" ? null : count, id);
+    assert.equal(row.orderUrl, status === "error" ? null : base + id, id);
+    if (status === "error") assert.match(row.evidence, /product identity does not match/, id);
+  }
+});
