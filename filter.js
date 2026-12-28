@@ -32,7 +32,10 @@ function comparePrice(a, b) {
   const right = b._recurringQuote;
   if (left && right) {
     if (left.group !== right.group) return left.group < right.group ? -1 : 1;
-    return left.monthly - right.monthly;
+    // Compare the original decimal invoices without rounding either quotient.
+    const delta = BigInt(left.numerator) * BigInt(right.denominator)
+      - BigInt(right.numerator) * BigInt(left.denominator);
+    return delta < 0n ? -1 : delta > 0n ? 1 : 0;
   }
   if (left || right) return left ? -1 : 1;
   // Non-recurring/ambiguous quotes follow comparable prices but precede

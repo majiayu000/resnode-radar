@@ -16,10 +16,19 @@ const symbolCodes = {
   "¥": ["CNY", "JPY"], "元": ["CNY", "TWD"], "€": ["EUR"], "£": ["GBP"]
 };
 
+// A fixed invoice is short human-readable text. Leave oversized or malformed
+// input unconverted; bound both regex work and exact decimal arithmetic.
+const maxQuoteLength = 512;
+
 export function recurringQuote(product, value) {
-  if (value === null || value < 0 || typeof product.price !== "string") return null;
-  const match = product.price.normalize("NFKC").trim().match(quotePattern);
-  if (!match || Number(match[2].replaceAll(",", "")) !== value) return null;
+  if (!Number.isFinite(value) || value < 0 || typeof product.price !== "string" ||
+      product.price.length > maxQuoteLength) return null;
+  const normalized = product.price.normalize("NFKC").trim();
+  if (normalized.length > maxQuoteLength) return null;
+  const match = normalized.match(quotePattern);
+  if (!match) return null;
+  const decimal = match[2].replaceAll(",", "");
+  if (Number(decimal) !== value) return null;
   const months = terms.find(([, pattern]) => pattern.test(match[4].trim()))?.[0];
   const units = [match[1], match[3]].filter(Boolean).map((unit) => unit.toUpperCase());
   if (!months || !units.length) return null;
@@ -31,5 +40,9 @@ export function recurringQuote(product, value) {
   // within the same source catalog only; never invent an ISO currency or FX rate.
   if (!code && (!product.sourceId || new Set(symbols).size !== 1)) return null;
   const unit = code || symbols[0];
-  return { group: code || `~${unit}:${product.sourceId}`, unit, months, monthly: value / months };
+  const [whole, fraction = ""] = decimal.split(".");
+  // Keep an exact monthly ratio for sorting and the display value for Intl.
+  const digits = fraction.replace(/0+$/, "");
+  return { group: code || `~${unit}:${product.sourceId}`, unit, months, monthly: value / months,
+    numerator: whole + digits, denominator: String(months) + "0".repeat(digits.length) };
 }
