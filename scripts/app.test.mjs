@@ -529,6 +529,48 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.equal(compared.length, expected.size);
     for (const card of compared) assert.equal(network(card), expected.get(card.querySelector("p").textContent));
   });
+  await t.test("legacy YINNET starting amounts retain the recorded monthly term in every price cell", async () => {
+    const base = { ...payload.products[0], provider: "YINNET", adapter: "lagom_product_list",
+      note: "起 $10.00 USD 月繳 / CPU：2核 / 內存：8GB", price: "$10.00 USD", priceValue: 10 };
+    const cases = [
+      ["Old note", {}, "起 $10.00 USD 月繳"],
+      ["Quote only", { note: "起 $10.00 USD 月繳" }, "起 $10.00 USD 月繳"],
+      ["Current price", { price: "起 $10.00 USD/月繳" }, "起 $10.00 USD/月繳"],
+      ["Fixed price", { price: "$10.00 USD/月繳" }, "$10.00 USD/月繳"],
+      ["Amount mismatch", { note: "起 $11.00 USD 月繳 / CPU：2核" }, base.price],
+      ["Incidental quote", { note: "其他套餐起 $10.00 USD 月繳 / CPU：2核" }, base.price],
+      ["Different cycle", { note: "起 $10.00 USD 年繳 / CPU：2核" }, base.price],
+      ["Another charge", { note: "起 $10.00 USD 月繳 + $5 setup / CPU：2核" }, base.price],
+      ["Separate fee", { note: "起 $10.00 USD 月繳 / $5 setup" }, base.price],
+      ["Other vendor", { provider: "Other" }, base.price],
+      ["Other adapter", { adapter: "other" }, base.price],
+      ["Failed", { status: "error", stockCount: null, orderUrl: null }, base.price],
+      ["No price", { price: null }, "价格未标明"],
+      ["No note", { note: null }, base.price]
+    ];
+    const products = cases.map(([id, fields]) => ({ ...base, name: id, id, ...fields }));
+    const expected = new Map(cases.map(([id, , price]) => [id, price]));
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products, summary: { total: products.length, available: products.length - 1, error: 1 } });
+    const rows = page.document.querySelectorAll("[data-products] tr[data-key]");
+    assert.equal(rows.length, products.length);
+    for (const row of rows) {
+      assert.equal(row.querySelector(".cell-price").textContent.trim(), expected.get(row.querySelector(".prov-sub").textContent));
+    }
+    for (const [id] of cases) page.clickInTable(`[aria-label="${id}的产品详情"]`);
+    for (const input of page.document.querySelectorAll("[data-products] input[data-select]")) page.check(input);
+    page.click("[data-open-compare]");
+    for (const [view, name] of [[".row-detail", null], [".mobile-product-card", "h3"], [".compare-card", "p"]]) {
+      const cards = page.document.querySelectorAll(view);
+      assert.equal(cards.length, products.length);
+      for (const card of cards) {
+        const fields = new Map(card.querySelectorAll("dt").map((dt) => [dt.textContent, dt.nextElementSibling.textContent.trim()]));
+        const id = name ? card.querySelector(name).textContent : fields.get("产品");
+        assert.equal(fields.get("价格"), expected.get(id), view + " " + id);
+      }
+    }
+    page.document.querySelector("[data-compare-dialog]").close();
+  });
   await t.test("older YINNET snapshots show the recorded memory, disk, and link speed", async () => {
     const sample = {
       ...payload.products[0], provider: "YINNET", adapter: "lagom_product_list",
