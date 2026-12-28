@@ -352,7 +352,8 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
   });
 
   await t.test("unknown or future timestamps never appear current", async () => {
-    for (const invalid of [undefined, "invalid", new Date(now + 60_000).toISOString()]) {
+    for (const invalid of [undefined, "invalid", "2026-10-08", "2026-10-08T12:00:00",
+      "2026-02-30T12:00:00Z", "2025-02-29T12:00:00Z", new Date(now + 60_000).toISOString()]) {
       page.click("[data-refresh]");
       await settle("success", { ...payload, generatedAt: invalid });
       assert.equal(page.text("[data-trust-age]"), "未知");

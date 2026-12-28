@@ -1,16 +1,8 @@
+import { isObservationTime } from "./observation-time.mjs";
 import { isOfficialAaitrStock, statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 
 const validStatuses = new Set(["available", "unavailable", "unknown", "blocked", "error"]);
 const validEvidenceLevels = new Set(["error", "unavailable", "stock-count", "snapshot", "blocked", "official-stock", "official-order", "unverified"]);
-
-// Require an unambiguous instant. Date.parse also accepts local dates and
-// normalizes an impossible day (e.g. February 30) into the following month.
-function isObservationTime(value) {
-  if (typeof value !== "string") return false;
-  const date = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.exec(value)?.[1];
-  if (!date || !Number.isFinite(Date.parse(value))) return false;
-  return new Date(date + "T00:00:00Z").toISOString().startsWith(date + "T");
-}
 
 export function validateSnapshot(payload, configured) {
   const errors = [];
