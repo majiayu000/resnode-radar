@@ -455,3 +455,35 @@ test("Lagom quotes exclude prices and billing cycles marked as obsolete", () => 
   assert.deepEqual(rows, Object.fromEntries(cases.map(([name, , price, amount]) => [name, [price, amount]])));
   assert.doesNotMatch(products.find((row) => row.name === "Discount").note, /\$30/);
 });
+
+test("Lagom ignores links to its known catalog but retains genuine order paths", () => {
+  const catalog = "https://example.invalid/billing/index.php?rp=/store/previous";
+  const finalUrl = "https://example.invalid/billing/store/current/";
+  const cases = [
+    ["Observed", "", '<a href="/billing/store/current/">All plans</a>', null, null, "unknown", "offline-observed"],
+    ["Configured", "", '<a href="/billing/index.php?rp=%2Fstore%2Fprevious">Order</a>', null, null, "unknown", "offline-configured"],
+    ["Alternate encoding", "", '<a href="/billing/index.php?rp=%2Fstore%2Fcurrent%2F">Order</a>', null, null, "unknown", "offline-alternate-encoding"],
+    ["Alternate pretty path", "", '<a href="/billing/index.php/store/previous">All plans</a>', null, null, "unknown", "offline-alternate-pretty-path"],
+    ["Catalog then plan", "", '<a href="/billing/store/current">Order</a><a href="/billing/store/current/standard">Order</a>', "/billing/store/current/standard", null, "available", "offline:store:standard"],
+    ["Counted", "3 可用", '<a href="/billing/store/current/">All plans</a>', null, 3, "available", "offline-counted"],
+    ["One segment", "", '<a href="/billing/store/promo">Order</a>', "/billing/store/promo", null, "available", "offline-one-segment"],
+    ["Other store", "", '<a href="/second/store/current">Order</a>', "/second/store/current", null, "available", "offline-other-store"],
+    ["Cart", "", '<a href="/billing/cart.php?a=add&amp;pid=12">Order</a>', "/billing/cart.php?a=add&pid=12", null, "available", "offline:pid:12"],
+    ["Order query", "", '<a href="/billing/store/current?a=add&amp;pid=13">Order</a>', "/billing/store/current?a=add&pid=13", null, "available", "offline:pid:13"],
+    ["Empty", "", "", null, null, "unknown", "offline-empty"]
+  ];
+  const { products, summary } = runMonitor(cases.map(([name, stock, links]) =>
+    `<div class="product"><h3 class="package-title">${name}</h3><div class="price-amount">$10 USD</div><p>${stock}</p>${links}</div>`
+  ).join(""), { id: "offline", provider: "Synthetic", url: catalog, finalUrl });
+  assert.equal(products.length, cases.length);
+  const rows = new Map(products.map((p) => [p.name, p]));
+  for (const [name, , , path, stock, status, id] of cases) {
+    const row = rows.get(name);
+    const expectedUrl = path === null ? null : new URL(path, finalUrl).href;
+    const badge = stock !== null ? "stock-count" : path ? "official-order" : "unverified";
+    assert.deepEqual([row.orderUrl, row.stockCount, row.status, row.id, row.evidenceLevel.value],
+      [expectedUrl, stock, status, id, badge], name);
+    assert.equal(row.riskTags.some((tag) => tag.value === "order-only"), Boolean(expectedUrl) && stock === null, name);
+  }
+  assert.deepEqual([summary.total, summary.available, summary.unknown], [11, 6, 5]);
+});
