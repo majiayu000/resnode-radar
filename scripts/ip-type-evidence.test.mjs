@@ -45,3 +45,30 @@ test("English IP labels are not evidence inside other words or non- compounds", 
     assert.deepEqual(visibleProducts().map(({ id }) => id).sort(), ids, category);
   }
 });
+
+test("Chinese negative IP labels do not override separately stated IP evidence", (t) => {
+  const original = { products: state.products, activeCategory: state.activeCategory };
+  t.after(() => Object.assign(state, original));
+  state.products = [
+    ["not-residential", "非住宅IP"], ["not-native", "非原生 IP"],
+    ["not-home", "非家宽"], ["not-dual", "并非双ISP"],
+    ["not-true-home", "不是真实家宽"], ["traditional", "並非家寬 / 非雙 ISP"],
+    ["not-family", "非家庭宽带"], ["not-local-home", "非本地住宅ISP家寬"],
+    ["mixed", "非住宅IP，原生 IP"], ["mix-trad", "不是原生 IP / 住宅IP"],
+    ["residential", "住宅IP"], ["native", "原生 IP"],
+    ["home", "真家宽"], ["dual", "双ISP"],
+    ["unrelated-neg", "非限流住宅IP"], ["africa", "非洲住宅IP"],
+    ["english-mixed", "Non-residential, Native IPv4"], ["english-neg", "Non-native IP"]
+  ].map(([id, name], index) => normalizeProduct({ id, name, status: "available" }, index));
+
+  for (const [category, ids] of [
+    ["pending", ["english-neg", "not-dual", "not-family", "not-home", "not-local-home", "not-native", "not-residential", "not-true-home", "traditional"]],
+    ["residential", ["africa", "mix-trad", "residential", "unrelated-neg"]],
+    ["native", ["english-mixed", "mixed", "native"]],
+    ["home", ["home"]],
+    ["dual-isp", ["dual"]]
+  ]) {
+    state.activeCategory = category;
+    assert.deepEqual(visibleProducts().map(({ id }) => id).sort(), ids, category);
+  }
+});
