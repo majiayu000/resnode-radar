@@ -829,8 +829,9 @@ async function monitorAaitrStore(source) {
       });
     } else {
       for (const targetUrl of browserCandidates) {
+        let fetchResult;
         try {
-          const fetchResult = await renderWithChrome(source, targetUrl, chromeBin);
+          fetchResult = await renderWithChrome(source, targetUrl, chromeBin);
           if (isAntiBotResult(fetchResult)) {
             attempts.push(summarizeAttempt("headless_chrome", targetUrl, fetchResult, "blocked", "rendered anti-bot challenge"));
             continue;
@@ -840,7 +841,10 @@ async function monitorAaitrStore(source) {
           attempts.push(attempt);
           if (records.length) return records.map((record) => ({ ...record, raw: { ...record.raw, attempts } }));
         } catch (error) {
-          attempts.push(summarizeErrorAttempt("headless_chrome", targetUrl, error));
+          // A completed DOM is an observation even when the product parser rejects it.
+          attempts.push(fetchResult
+            ? summarizeAttempt("headless_chrome", targetUrl, fetchResult, "parse_error", error.message)
+            : summarizeErrorAttempt("headless_chrome", targetUrl, error));
         }
       }
     }
