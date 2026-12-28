@@ -3,12 +3,21 @@ import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 const validStatuses = new Set(["available", "unavailable", "unknown", "blocked", "error"]);
 const validEvidenceLevels = new Set(["error", "unavailable", "stock-count", "snapshot", "blocked", "official-order", "unverified"]);
 
+// Require an unambiguous instant. Date.parse also accepts local dates and
+// normalizes an impossible day (e.g. February 30) into the following month.
+function isObservationTime(value) {
+  if (typeof value !== "string") return false;
+  const date = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.exec(value)?.[1];
+  if (!date || !Number.isFinite(Date.parse(value))) return false;
+  return new Date(date + "T00:00:00Z").toISOString().startsWith(date + "T");
+}
+
 export function validateSnapshot(payload, configured) {
   const errors = [];
   const fail = (message) => errors.push(message);
 
   if (payload.schemaVersion !== 1) fail("schemaVersion must be 1");
-  if (!payload.generatedAt || Number.isNaN(Date.parse(payload.generatedAt))) fail("generatedAt must be an ISO date");
+  if (!isObservationTime(payload.generatedAt)) fail("generatedAt must be an ISO timestamp with a timezone");
   if (!Array.isArray(payload.products)) fail("products must be an array");
   if (!payload.products?.length) fail("products must not be empty");
 
@@ -24,7 +33,8 @@ export function validateSnapshot(payload, configured) {
     else fail(`product ${product.id ?? "<unknown>"} must have a nonempty string sourceId`);
     expectedSummary.total++;
     if (validStatuses.has(product.status)) expectedSummary[product.status]++;
-    for (const field of ["sourceId", "provider", "category", "adapter", "sourceUrl", "fetchedAt", "status", "statusLabel", "evidence"]) {
+    if (!isObservationTime(product.fetchedAt)) fail(`product ${product.id ?? "<unknown>"} fetchedAt must be an ISO timestamp with a timezone`);
+    for (const field of ["sourceId", "provider", "category", "adapter", "sourceUrl", "status", "statusLabel", "evidence"]) {
       if (product[field] === undefined || product[field] === null || product[field] === "") fail(`product ${product.id ?? "<unknown>"} missing ${field}`);
     }
     if (!validStatuses.has(product.status)) fail(`product ${product.id} has invalid status ${product.status}`);
