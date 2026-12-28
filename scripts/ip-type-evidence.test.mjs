@@ -72,3 +72,23 @@ test("Chinese negative IP labels do not override separately stated IP evidence",
     assert.deepEqual(visibleProducts().map(({ id }) => id).sort(), ids, category);
   }
 });
+
+test("traditional home broadband labels match their simplified categories", (t) => {
+  const original = { products: state.products, activeCategory: state.activeCategory };
+  t.after(() => Object.assign(state, original));
+  const homes = ["真家寬", "家庭寬帶", "家裡雲", "家裏雲", "真實家寬", "真實住宅", "本地住宅 ISP 家寬"];
+  state.products = [
+    ...homes.map((name, index) => ({ id: "home-" + index, name })),
+    ...homes.map((name, index) => ({ id: "negative-" + index, name: "並非" + name })),
+    { id: "baseline", name: "普通家寬" },
+    { id: "mixed", name: "並非家裡雲，原生 IP" }
+  ].map((row, index) => normalizeProduct({ ...row, status: "available" }, index));
+  for (const [category, ids] of [
+    ["home", homes.map((_, i) => "home-" + i)],
+    ["pending", homes.map((_, i) => "negative-" + i)],
+    ["residential", ["baseline"]], ["native", ["mixed"]]
+  ]) {
+    state.activeCategory = category;
+    assert.deepEqual(visibleProducts().map(({ id }) => id).sort(), ids, category);
+  }
+});
