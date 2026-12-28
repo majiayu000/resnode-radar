@@ -1,4 +1,5 @@
 import { state } from "./state.js";
+import { isObservationTime } from "./scripts/observation-time.mjs";
 import { text, normalizeSearch } from "./util.js";
 import { numericPriceValue, priceBandFor, orderabilityRank, stableCompare } from "./product.js";
 
@@ -44,8 +45,7 @@ function comparePrice(a, b) {
 }
 
 function fetchedAtTime({ fetchedAt }) {
-  const time = typeof fetchedAt === "string" ? Date.parse(fetchedAt) : NaN;
-  return Number.isFinite(time) ? time : -Infinity;
+  return isObservationTime(fetchedAt) ? Date.parse(fetchedAt) : -Infinity;
 }
 
 // Date.parse supplies the whole milliseconds and timezone offset. Only when

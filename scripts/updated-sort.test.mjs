@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { visibleProducts } from "../filter.js";
 import { normalizeProduct } from "../product.js";
 import { state } from "../state.js";
+import { formatDateTime } from "../util.js";
 
 test("recently updated inventory is ordered by instant", async (t) => {
   const before = { products: state.products, activeSort: state.activeSort };
@@ -32,6 +33,10 @@ test("recently updated inventory is ordered by instant", async (t) => {
     ["same instant uses stable order", [
       ["b", "2026-01-02T09:00:00+09:00"], ["a", "2026-01-02T00:00:00Z"]
     ], ["a", "b"]],
+    ["parseable but invalid observations follow known instants", [
+      ["c-local", "2026-01-01T09:30:00"], ["a-date-only", "2026-01-01"],
+      ["b-impossible", "2025-02-29T00:00:00Z"], ["z-known", "2024-02-29T12:00:00Z"]
+    ], ["z-known", "a-date-only", "b-impossible", "c-local"]],
     ["missing and malformed times follow all known times", [
       ["z-invalid", "not recorded"], ["c-missing", null], ["known", "1969-12-31T23:59:59Z"], ["a-blank", ""]
     ], ["known", "a-blank", "c-missing", "z-invalid"]]
@@ -41,4 +46,11 @@ test("recently updated inventory is ordered by instant", async (t) => {
       assert.deepEqual(visibleProducts().map(({ id }) => id), expected);
     });
   }
+});
+
+test("inventory details do not display an invented observation instant", () => {
+  for (const value of ["2026-01-01", "2026-01-01T09:30:00", "2025-02-29T00:00:00Z"]) {
+    assert.equal(formatDateTime(value), "-", value);
+  }
+  assert.notEqual(formatDateTime("2024-02-29T12:00:00+08:00"), "-");
 });
