@@ -71,7 +71,17 @@ function displayValue(value, fallback) {
 const monthlyFormat = new Intl.NumberFormat("zh-CN", { maximumSignificantDigits: 6 });
 
 function renderPrice(product) {
-  const original = escapeHtml(displayValue(product.price, "价格未标明"));
+  let display = displayValue(product.price, "价格未标明");
+  // The historical YINNET summary stored a bare USD amount but kept its
+  // original starting-price line in the note, before the CPU feature.
+  if (product.provider === "YINNET" && product.adapter === "lagom_product_list" &&
+      product.status !== "blocked" && product.status !== "error" &&
+      typeof product.price === "string" && /^\$\d+(?:\.\d+)? USD$/.test(product.price) &&
+      typeof product.note === "string") {
+    const quote = `起 ${product.price} 月繳`;
+    if (product.note === quote || product.note.startsWith(`${quote} / CPU：`)) display = quote;
+  }
+  const original = escapeHtml(display);
   const quote = product._recurringQuote;
   if (!quote || quote.months === 1) return original;
   return `${original} <small>（月均 ${escapeHtml(monthlyFormat.format(quote.monthly))} ${escapeHtml(quote.unit)}）</small>`;
