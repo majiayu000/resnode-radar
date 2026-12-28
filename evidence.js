@@ -3,6 +3,11 @@ export function mentionsBlockedFetch(evidence) {
   return /\bblocked\b|被阻断|\bHTTP(?:\/\d+(?:\.\d+)?)?\s+(?:status\s+)?(?:403|429)\b/i.test(evidence);
 }
 
+// Plan descriptions (for example, blocked SMTP ports) are not fetch diagnostics.
+export function blockedFetchEvidence(product) {
+  return [product.evidence, product.statusLabel, product.raw?.official?.outcome].filter(Boolean).join(" ");
+}
+
 // Inventory provenance comes from the parser, not a plan's backup features.
 export function isReaderSnapshot(product) {
   const strategy = product.raw?.strategy;

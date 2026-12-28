@@ -1,6 +1,6 @@
 import { recurringQuote } from "./price-quote.js";
 import { text, normalizeSearch } from "./util.js";
-import { hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
+import { blockedFetchEvidence, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
 
 export const statusLabels = {
   available: "可订购",
@@ -129,7 +129,7 @@ export function numericStockCount(product) {
 }
 
 export function evidenceBadge(product) {
-  const evidence = evidenceText(product);
+  const evidence = blockedFetchEvidence(product);
   const stockCount = numericStockCount(product);
   const hasPreciseStock = stockCount !== null;
 
