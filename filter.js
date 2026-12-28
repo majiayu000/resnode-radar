@@ -48,6 +48,13 @@ function fetchedAtTime({ fetchedAt }) {
   return Number.isFinite(time) ? time : -Infinity;
 }
 
+// Date.parse supplies the whole milliseconds and timezone offset. Only when
+// those tie, compare the remaining fractional digits without rounding.
+function subMillisecondDigits(value) {
+  const fraction = value.match(/\.(\d+)(?:z|[+-]\d{2}:?\d{2})$/i)?.[1] ?? "";
+  return fraction.slice(3).replace(/0+$/, "");
+}
+
 export function visibleProducts() {
   const list = filteredProducts();
   return [...list].sort((a, b) => {
@@ -63,7 +70,13 @@ export function visibleProducts() {
     if (state.activeSort === "updated") {
       const left = fetchedAtTime(a);
       const right = fetchedAtTime(b);
-      return left === right ? stableCompare(a, b) : right - left;
+      if (left !== right) return right - left;
+      if (Number.isFinite(left) && a.fetchedAt !== b.fetchedAt) {
+        const aTail = subMillisecondDigits(a.fetchedAt);
+        const bTail = subMillisecondDigits(b.fetchedAt);
+        if (aTail !== bTail) return aTail > bTail ? -1 : 1;
+      }
+      return stableCompare(a, b);
     }
     return (
       Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) ||
