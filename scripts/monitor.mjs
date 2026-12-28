@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
 import { validateSnapshot } from "./snapshot-validation.mjs";
-import { hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
+import { blockedFetchEvidence, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
 import { matchSnapshotHeading, statusFromSnapshotStock, stockLabelFromText, stripStockLabels } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
@@ -69,7 +69,7 @@ function productEvidenceText(product) {
 }
 
 function evidenceLevel(product) {
-  const evidence = productEvidenceText(product);
+  const evidence = blockedFetchEvidence(product);
   const stockCount = numericStockCount(product);
   const hasPreciseStock = stockCount !== null;
 
@@ -141,7 +141,7 @@ function riskTags(product) {
   if (isReaderSnapshot(product)) {
     addRiskTag(tags, "third-party-snapshot", "第三方快照", "high");
   }
-  if (blockedOfficialAttempt || product.status === "blocked" || /Cloudflare|challenge|blocked|被阻断|official direct fetch blocked/i.test(evidence)) {
+  if (blockedOfficialAttempt || product.status === "blocked" || /Cloudflare|challenge|blocked|被阻断|official direct fetch blocked/i.test(blockedFetchEvidence(product))) {
     addRiskTag(tags, "direct-blocked", "官方直连受阻", "high");
   }
   if (product.status === "error") addRiskTag(tags, "fetch-error", "抓取失败", "high");

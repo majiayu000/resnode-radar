@@ -374,6 +374,30 @@ test("catalog features are not fetch errors in generated or fallback evidence", 
   }
 });
 
+test("network features must not be counted as a blocked catalog fetch", () => {
+  const url = "https://fixture.invalid/catalog";
+  const body = '<div id="products">' +
+    '<div class="card"><h4>Mail plan</h4><p>Outbound SMTP is blocked.</p><a href="/cart.php?a=add&amp;pid=7">Order</a></div>' +
+    '<div class="card"><h4>Catalog plan</h4><p>Outbound SMTP is blocked.</p></div>' +
+    '<div class="card"><h4>DNS plan</h4><p>Cloudflare DNS included.</p><a href="/cart.php?a=add&amp;pid=8">Order</a></div>' +
+    '</div>';
+  const { products, calls } = runMonitor({ [url]: { body } },
+    { adapter: "whmcs_group", provider: "Synthetic", url }, { validate: true });
+  assert.deepEqual(calls.map(({ url }) => url), [url]);
+  const byName = new Map(products.map((row) => [row.name, row]));
+  for (const [name, status, badge] of [
+    ["Mail plan", "available", "official-order"], ["Catalog plan", "unknown", "unverified"],
+    ["DNS plan", "available", "official-order"]
+  ]) {
+    const row = byName.get(name);
+    assert.equal(row.status, status, name);
+    assert.equal(row.evidenceLevel.value, badge, name);
+    assert.equal(row.riskTags.some(({ value }) => value === "direct-blocked"), false, name);
+    assert.equal(normalizeProduct({ ...row, evidenceLevel: undefined }, 0)._evidenceBadge.value, badge, name);
+  }
+  assert.equal(normalizeProduct({ status: "unknown", raw: { official: { outcome: "blocked" } } }, 0)._evidenceBadge.value, "blocked");
+});
+
 test("the fallback still recognizes actual blocking evidence", () => {
   for (const record of [
     { status: "blocked" }, { evidence: "HTTP 403 Forbidden" },
