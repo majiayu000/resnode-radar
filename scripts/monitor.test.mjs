@@ -889,3 +889,43 @@ test("AaITR official cards require real plan checkout or explicitly stated plan 
   }
   assert.equal(products.find((row) => row.name === "Disabled").raw.pid, "3");
 });
+
+for (const strategy of ["direct", "reader"]) {
+  test(`AaITR ${strategy} only uses plan quotes, not fee or add-on amounts`, () => {
+    const cases = [
+      ["FeeOnly", ["退款手续费：5元"], null, null],
+      ["AddOnFirst", ["附加 IPv4：10元", "价格：88元/月"], "88元/月", 88],
+      ["AddOnLast", ["价格：88元/月", "附加 IPv4：10元"], "88元/月", 88],
+      ["Plain", ["10元"], "10元", 10],
+      ["English", ["Price: ¥1,800.50 CNY/yearly"], "¥1,800.50 CNY/yearly", 1800.5],
+      ["Free", ["價格：0元"], "0元", 0],
+      ["Starting", ["Starting from ¥8 CNY"], "Starting from ¥8 CNY", 8],
+      ["Ambiguous", ["价格：10元", "价格：20元"], null, null],
+      ["AmbiguousStandalone", ["10元", "20元"], null, null],
+      ["NoPrice", ["CPU: 1vCPU"], null, null],
+      ["StandaloneAndExplicit", ["5元", "价格：88元/月"], "88元/月", 88],
+      ["Discount", ["折扣：减30元"], null, null]
+    ];
+    const readerUrl = `https://r.jina.ai/${sourceUrl}`;
+    const routes = strategy === "direct"
+      ? { [sourceUrl]: { body: '<div id="products">' + cases.map(([name, lines]) =>
+        "<div class=\"card\"><h4>" + name + " In Stock</h4>" +
+        lines.map((line) => "<p>" + line + "</p>").join("") + "</div>").join("") + "</div>" } }
+      : { [sourceUrl]: { body: "No product cards" },
+        [readerUrl]: { body: ["Markdown Content:", ...cases.flatMap(([name, lines]) =>
+          [name + " In Stock", ...lines])].join("\n") } };
+    const { products, calls } = runMonitor(routes, {
+      readerSnapshot: { enabled: strategy === "reader", urls: [sourceUrl] }
+    }, { validate: true });
+    assert.deepEqual(calls.map(({ url }) => url), strategy === "direct" ? [sourceUrl] : [sourceUrl, readerUrl]);
+    assert.equal(products.length, cases.length);
+    for (const [name, , price, value] of cases) {
+      const row = products.find((product) => product.name === name);
+      assert.ok(row, name);
+      assert.deepEqual([row.price, row.priceValue], [price, value], name);
+      assert.deepEqual([row.status, row.stockCount, row.orderUrl], ["available", null, null], name);
+      assert.equal(row.evidenceLevel.value, strategy === "direct" ? "official-stock" : "snapshot", name);
+      assert.equal(row.riskTags.some(({ value }) => value === "price-missing"), price === null, name);
+    }
+  });
+}
