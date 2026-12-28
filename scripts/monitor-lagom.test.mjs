@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { recurringQuote } from "../price-quote.js";
 
 const monitorPath = fileURLToPath(new URL("./monitor.mjs", import.meta.url));
 const validatorPath = fileURLToPath(new URL("./validate-monitor-data.mjs", import.meta.url));
@@ -400,6 +401,33 @@ test("Lagom price labels distinguish advertised starting prices from fixed quote
     const product = products.find((row) => row.name === name);
     assert.equal(product.price, expected, name);
     assert.equal(product.priceValue, 10, name);
+  }
+});
+
+test("Lagom keeps live ranges and additional charges out of fixed monthly quotes", () => {
+  const cases = [
+    ["Range", '<div class="price-amount">$12 USD – $120 USD</div><div class="price-cycle">Annually</div>', "$12 USD – $120 USD/Annually", 12, null],
+    ["Bare upper", '<div class="price-amount">$12 USD–120</div><div class="price-cycle">Annually</div>', "$12 USD–120/Annually", 12, null],
+    ["Inline range", '<div class="price-amount">$12 USD to $120 USD / Annually</div>', "$12 USD to $120 USD / Annually", 12, null],
+    ["Extra fee", '<div class="price-amount">$12 USD + $60 USD setup fee</div><div class="price-cycle">Annually</div>', "$12 USD + $60 USD setup fee/Annually", 12, null],
+    ["Fee after cycle", '<div class="price-amount">$12 USD / Annually + 60 USD setup fee</div><div class="price-cycle">Annually</div>', "$12 USD / Annually + 60 USD setup fee", 12, null],
+    ["Starting", '<div class="price-amount">Starting at $12 USD</div><div class="price-cycle">Annually</div>', "Starting at $12 USD/Annually", 12, null],
+    ["Discount", '<div class="price"><del>$120 USD</del><ins>$12 USD / Annually</ins></div>', "$12 USD/Annually", 12, 1],
+    ["Regular grouped", '<div class="price-amount">$1,200.00 USD</div><div class="price-cycle">Annually</div>', "$1,200.00 USD/Annually", 1200, 100],
+    ["Regular quarterly", '<div class="price-amount">$36.00 USD / Quarterly</div>', "$36.00 USD/Quarterly", 36, 12],
+    ["Free", '<div class="price-amount">$0 USD</div><div class="price-cycle">Annually</div>', "$0 USD/Annually", 0, 0],
+    ["Adjacent nonprice range", '<div class="price-amount">$12 USD – 10 Gbps</div><div class="price-cycle">Annually</div>', "$12 USD/Annually", 12, 1],
+    ["Unrelated", '<div class="price-amount">$12 USD</div><div class="price-cycle">Annually</div><p>Bandwidth: 1–10 Gbps</p>', "$12 USD/Annually", 12, 1]
+  ];
+  const { products } = runMonitor(cases.map(([name, markup]) =>
+    `<div class="product"><h3>${name}</h3>${markup}</div>`
+  ).join(""));
+  assert.equal(products.length, cases.length);
+  for (const [name, , expected, amount, monthly] of cases) {
+    const product = products.find((row) => row.name === name);
+    assert.equal(product.price, expected, name);
+    assert.equal(product.priceValue, amount, name);
+    assert.equal(recurringQuote(product, product.priceValue)?.monthly ?? null, monthly, name);
   }
 });
 
