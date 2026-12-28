@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
 import { validateSnapshot } from "./snapshot-validation.mjs";
-import { blockedFetchEvidence, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
+import { blockedFetchEvidence, hasBlockedCatalogFallback, isCatalogAttempt, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
 import { isOfficialAaitrStock, matchSnapshotHeading, statusFromSnapshotStock, stockLabelFromText, stripStockLabels } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
@@ -126,16 +126,10 @@ function hasIdentityRequirement(product) {
   });
 }
 
-function isCatalogAttempt({ strategy }) {
-  return strategy === "direct_http" || strategy === "discovered_http" || strategy === "headless_chrome";
-}
-
 function riskTags(product) {
   const tags = [];
   const evidence = productEvidenceText(product);
   const stockCount = numericStockCount(product);
-  const blockedOfficialAttempt = product.raw?.strategy === "reader_snapshot" &&
-    product.raw?.attempts?.some((attempt) => isCatalogAttempt(attempt) && attempt.outcome === "blocked");
 
   if (product.status === "available" && stockCount === null) {
     if (product.orderUrl) addRiskTag(tags, "order-only", "仅证明可下单", "medium");
@@ -144,7 +138,7 @@ function riskTags(product) {
   if (isReaderSnapshot(product)) {
     addRiskTag(tags, "third-party-snapshot", "第三方快照", "high");
   }
-  if (blockedOfficialAttempt || product.status === "blocked" || /Cloudflare|challenge|blocked|被阻断|official direct fetch blocked/i.test(blockedFetchEvidence(product))) {
+  if (hasBlockedCatalogFallback(product) || product.status === "blocked" || /Cloudflare|challenge|blocked|被阻断|official direct fetch blocked/i.test(blockedFetchEvidence(product))) {
     addRiskTag(tags, "direct-blocked", "官方直连受阻", "high");
   }
   if (product.status === "error") addRiskTag(tags, "fetch-error", "抓取失败", "high");

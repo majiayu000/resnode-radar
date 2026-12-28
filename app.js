@@ -1,3 +1,4 @@
+import { hasBlockedCatalogFallback } from "./evidence.js";
 import { state } from "./state.js";
 import { setText, setHidden, countUp, refreshClock, debounce, formatDateTime, formatRelativeAge, timestampAgeMs, text, escapeHtml, safeUrl } from "./util.js";
 import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, evidenceSummaryLabels, statusClass, statusRank, normalizeProduct, numericStockCount, hasAvailabilityBasis } from "./product.js";
@@ -397,14 +398,18 @@ function renderCounts() {
   renderIpDist();
 }
 
-function renderFreshness() {
+function blockedFallbackSourceCount() {
+  return new Set(state.products.filter(hasBlockedCatalogFallback).map((product) => product.sourceId)).size;
+}
+
+function renderFreshness(fallbackSources = blockedFallbackSourceCount()) {
   if (!state.payload) return;
   const { generatedAt, summary } = state.payload;
   const now = Date.now();
   const ageMs = timestampAgeMs(generatedAt, now);
   const timeUnknown = ageMs === null;
   const stale = !timeUnknown && ageMs >= snapshotStaleAfterMs;
-  const sourceProblems = (summary.blocked ?? 0) + (summary.error ?? 0) > 0;
+  const sourceProblems = (summary.blocked ?? 0) + (summary.error ?? 0) > 0 || fallbackSources > 0;
   const freshness = timeUnknown ? "快照时间未知" : stale ? "快照已过期" : "已发布快照";
   const statusText = timeUnknown || stale ? freshness : sourceProblems ? "监控有异常源" : "监控快照已加载";
 
@@ -449,12 +454,14 @@ function renderSummary() {
     evidenceCounts.set(level, (evidenceCounts.get(level) ?? 0) + 1);
   }
   setText("[data-trust-state]", `已加载 ${state.products.length} 条记录`);
-  setText("[data-monitor-summary]", `直连受阻 ${summary.blocked ?? 0} 条 · 抓取失败 ${summary.error ?? 0} 条`);
+  const fallbackSources = blockedFallbackSourceCount();
+  const fallbackNote = fallbackSources ? ` · ${fallbackSources} 个来源使用第三方快照（官方目录访问受阻）` : "";
+  setText("[data-monitor-summary]", `未取得数据：访问受阻 ${summary.blocked ?? 0} 条 · 抓取失败 ${summary.error ?? 0} 条${fallbackNote}`);
   setText("[data-evidence-summary]", [...evidenceSummaryLabels]
     .filter(([level]) => evidenceCounts.has(level))
     .map(([level, label]) => `${label} ${evidenceCounts.get(level)} 条`)
     .join(" · "));
-  renderFreshness();
+  renderFreshness(fallbackSources);
   renderRing();
 }
 
