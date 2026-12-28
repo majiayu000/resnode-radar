@@ -116,7 +116,23 @@ function nameWithoutStockCount(title) {
   return suffix && stockState(suffix[1]).count !== null ? title.slice(0, suffix.index) : title;
 }
 
-function planLinks(card, baseUrl, absoluteUrl, cleanText) {
+// Only a route already observed as this catalog is known to be a listing.
+// Do not assume an unrelated one-segment store route is not a product.
+function catalogStoreKey(url) {
+  const rp = url.searchParams.get("rp");
+  let path = url.pathname;
+  if (rp !== null) {
+    if (url.searchParams.getAll("rp").length !== 1 ||
+        !path.endsWith("/index.php") || !/^\/store(?:\/|$)/i.test(rp)) return null;
+    path = path.slice(0, -"/index.php".length) + rp;
+  }
+  path = path.replace(/\/index\.php(?=\/store(?:\/|$))/i, "").replace(/\/+$/, "");
+  if (!/\/store(?:\/[^/?#]+)?$/i.test(path)) return null;
+  return url.origin + path;
+}
+
+function planLinks(card, baseUrl, sourceUrl, absoluteUrl, cleanText) {
+  const catalogs = new Set([baseUrl, sourceUrl].map((url) => catalogStoreKey(new URL(url))).filter(Boolean));
   let disabledUrl = null;
   const links = card.querySelectorAll("a");
   for (const link of links) {
@@ -125,6 +141,11 @@ function planLinks(card, baseUrl, absoluteUrl, cleanText) {
     if (!href || href === "#" || /cart\.php\?a=view/i.test(href)) continue;
     if (/立即购买|立即订购|在线订购|Order|Buy|Purchase/i.test(text) || /\/store\//i.test(href)) {
       const url = absoluteUrl(baseUrl, href);
+      const target = new URL(url);
+      // A link back to the source/observed listing cannot establish checkout.
+      // Other query parameters may represent an actual checkout action.
+      if ([...target.searchParams.keys()].every((key) => key === "rp") &&
+          catalogs.has(catalogStoreKey(target))) continue;
       if (!isDisabledOrderLink(link)) return { orderUrl: url, identityUrl: url };
       // A disabled store link can still identify a plan across stock changes.
       disabledUrl ??= url;
@@ -163,7 +184,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
 
     const { label: priceLabel, period } = quotedPrice(priceCard, priceLines, price, cleanText);
     const features = lagomFeatureMap(card, lines, cleanText);
-    const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, absoluteUrl, cleanText);
+    const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, absoluteUrl, cleanText);
     const stock = stockState(text);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
