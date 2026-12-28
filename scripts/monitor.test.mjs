@@ -929,3 +929,31 @@ for (const strategy of ["direct", "reader"]) {
     }
   });
 }
+
+test("official AaITR plan stock is independent of explicitly scoped add-on stock", () => {
+  const cases = [
+    ["Heading", "In Stock", ["Optional additional IPs are sold out for now."], false, "available", "In Stock", "official-stock"],
+    ["Standalone", "", ["Additional IPv4 addresses are out of stock.","Plenty in Stock"], false, "available", "Plenty in Stock", "official-stock"],
+    ["Checkout", "", ["Extra volumes Sold Out"], true, "available", "", "official-order"],
+    ["NoEvidence", "", ["Optional backups are not in stock."], false, "unknown", "", "unverified"],
+    ["Chinese", "库存充足", ["附加 IPv4：缺货"], false, "available", "库存充足", "official-stock"],
+    ["Negative", "Sold Out", ["Extra ports are in stock."], true, "unavailable", "Sold Out", "unavailable"],
+    ["FreeText", "", ["This plan is out of stock."], true, "unavailable", "out of stock", "unavailable"],
+    ["Mixed", "", ["Optional backups are sold out; this plan is also sold out."], true, "unavailable", "sold out", "unavailable"],
+    ["Extra volumes", "Sold Out", [], true, "unavailable", "Sold Out", "unavailable"],
+    ["PositiveFirst", "", ["Optional backups are in stock.","Plenty in Stock"], false, "available", "Plenty in Stock", "official-stock"]
+  ];
+  const body = '<div id="products">' + cases.map(([name, heading, lines, checkout], index) =>
+    '<div class="card"><h4>' + name + (heading ? " " + heading : "") + '</h4><p>10元</p>' +
+    lines.map((line) => "<p>" + line + "</p>").join("") +
+    (checkout ? '<a href="/cart.php?a=add&amp;pid=' + (index + 1) + '">Order Now</a>' : "") + "</div>"
+  ).join("") + "</div>";
+  const { products } = runMonitor({ [sourceUrl]: { body } }, {}, { validate: true });
+  assert.equal(products.length, cases.length);
+  for (const [name, , , checkout, status, label, level] of cases) {
+    const row = products.find((product) => product.name === name);
+    assert.ok(row, name);
+    assert.deepEqual([row.status, row.raw.stockLabel, row.evidenceLevel.value, Boolean(row.orderUrl), row.stockCount],
+      [status, label, level, checkout, null], name);
+  }
+});
