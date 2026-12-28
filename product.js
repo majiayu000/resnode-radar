@@ -91,10 +91,10 @@ export function inferIpType(product) {
     // Explicitly negated labels are qualifications, not positive IP evidence.
     .map((part) => String(part)
       .replace(/\bnon[\s\u2010\u2011-]+(?:native|residential)(?:ip(?:v[46])?)?\b/gi, "")
-      .replace(/(?:并非|並非|不是|非)\s*(?:本地住宅\s*ISP\s*家[宽寬]|家里云|家庭[宽寬][带帶]|(?:真[实實]?)?(?:家[宽寬]|住宅)(?:\s*IP(?:v[46])?)?|原生\s*IP(?:v[46])?|[双雙]\s*ISP)/gi, ""))
+      .replace(/(?:并非|並非|不是|非)\s*(?:本地住宅\s*ISP\s*家[宽寬]|家[里裡裏][云雲]|家庭[宽寬][带帶]|(?:真[实實]?)?(?:家[宽寬]|住宅)(?:\s*IP(?:v[46])?)?|原生\s*IP(?:v[46])?|[双雙]\s*ISP)/gi, ""))
     .join(" ");
 
-  if (/真家宽|家庭宽带|家里云|真实家宽|真实住宅|本地住宅ISP家寬|home broadband/i.test(value)) {
+  if (/真(?:[实實])?家[宽寬]|家庭[宽寬][带帶]|家[里裡裏][云雲]|真[实實]住宅|本地住宅\s*ISP\s*家[宽寬]|home broadband/i.test(value)) {
     return { value: "home", label: "真家宽", className: "is-home" };
   }
   if (/双\s*ISP|雙\s*ISP|\bdual[-\s]?isp\b/i.test(value)) {
