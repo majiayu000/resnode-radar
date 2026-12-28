@@ -32,7 +32,7 @@ globalThis.fetch = async (input, options, redirects = 0) => {
   }
   const response = new Response(route.body ?? "", {
     status,
-    headers: route.location ? { location: route.location } : {}
+    headers: { ...route.headers, ...(route.location ? { location: route.location } : {}) }
   });
   Object.defineProperty(response, "url", { value: url });
   return response;
@@ -246,5 +246,28 @@ test("failed source records preserve their evidence URL without inventing a chec
       assert.equal(row.stockCount, null, id);
       assert.ok(row.error && row.evidence, id);
     }
+  }
+});
+
+test("explicit challenge header classifies successful HTTP responses across catalog adapters", () => {
+  const adapters = ["lagom_product_list", "zlidc_product_wrap", "vircs_inertia_product", "whmcs_group"];
+  const cases = [["marked-ok", 200, true], ["marked-forbidden", 403, true], ["empty-ok", 200, false], ["unavailable", 503, false]];
+  const fixtures = cases.flatMap(([label, status, marked]) => adapters.map((adapter) => ({
+    id: label + "-" + adapter, url: "https://fixture.invalid/" + label + "/" + adapter, adapter, status, marked
+  })));
+  const sources = fixtures.map(({ id, url, adapter }) => ({ id, url, adapter }));
+  const routes = Object.fromEntries(fixtures.map(({ url, status, marked }) => [url, {
+    status, body: "", headers: marked ? { "cf-mitigated": "challenge" } : {}
+  }]));
+  const { payload, calls } = runMonitor(routes, sources[0], sources.slice(1));
+  assert.deepEqual(calls.map((call) => call.url), sources.map((source) => source.url));
+  assert.deepEqual(payload.summary, { total: 16, available: 0, unavailable: 0, unknown: 0, blocked: 8, error: 8 });
+  for (const { id, status, marked } of fixtures) {
+    const row = payload.products.find((product) => product.sourceId === id);
+    assert.equal(row.httpStatus, status, id);
+    assert.equal(row.status, marked ? "blocked" : "error", id);
+    assert.equal(row.evidenceLevel.value, row.status, id);
+    assert.equal(row.riskTags.some((tag) => tag.value === "direct-blocked"), marked, id);
+    assert.equal(row.orderUrl, null, id);
   }
 });

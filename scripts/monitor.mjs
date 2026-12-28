@@ -887,7 +887,7 @@ async function monitorSource(source) {
       return [errorRecord(source, fetchResult, new Error(`VIRCS redirected outside source host: ${source.url} -> ${fetchResult.finalUrl}`))];
     }
 
-    if (!fetchResult.ok && isAntiBotResult(fetchResult)) {
+    if (fetchResult.headers?.["cf-mitigated"] === "challenge" || (!fetchResult.ok && isAntiBotResult(fetchResult))) {
       return [blockedRecord(source, fetchResult, `Provider returned anti-bot response with HTTP ${fetchResult.statusCode}`)];
     }
 
