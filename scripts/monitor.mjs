@@ -24,6 +24,11 @@ function cleanText(value) {
     .trim();
 }
 
+function absoluteUrl(base, href) {
+  if (!href || href === "#") return null;
+  return new URL(href, base).toString();
+}
+
 function statusRank(status) {
   if (status === "available") return 1;
   if (status === "unavailable") return 2;
