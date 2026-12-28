@@ -256,6 +256,15 @@ function restoreLegacyLisaHostSpecs(product) {
 
 export function normalizeProduct(product, index) {
   product = restoreLegacyLisaHostSpecs(product);
+  // Historical WHMCS rows predate the monitor's explicit refund warning.
+  const refund = product.raw?.features?.["退款"];
+  if (product.provider === "LisaHost" && product.adapter === "whmcs_group" &&
+      product.status !== "blocked" && product.status !== "error" &&
+      typeof refund === "string" && /^(?:特殊产品\s*[,，]\s*)?(?:无|仅退网站余额)$/.test(refund.trim()) &&
+      Array.isArray(product.riskTags) && !product.riskTags.some((tag) => tag?.value === "refund-limited")) {
+    product = { ...product, riskTags: [...product.riskTags.filter((tag) => tag?.value !== "no-extra-risk"),
+      { value: "refund-limited", label: "退款限制", severity: "medium" }] };
+  }
   product = restoreLegacyYinnetSpecs(product);
   if (readerEndpointRoute(product)) product = { ...product, route: null };
   // Earlier snapshots duplicated the Reader's catalog source into orderUrl.
