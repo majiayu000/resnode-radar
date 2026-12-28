@@ -409,12 +409,48 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       products
     });
     assert.equal(page.text("[data-monitor-status]"), "监控有异常源");
-    assert.equal(page.text("[data-monitor-summary]"), "直连受阻 0 条 · 抓取失败 1 条");
+    assert.equal(page.text("[data-monitor-summary]"), "未取得数据：访问受阻 0 条 · 抓取失败 1 条");
     assert.equal(page.text("[data-evidence-summary]"), "精确库存 1 条 · 官方订购入口 1 条 · 第三方快照 1 条 · 抓取失败 1 条");
     assert.equal(page.text("[data-trust-age]"), "刚刚更新");
     assert.equal(page.text("[data-trust-freshness]"), "已发布快照");
     const rowBadges = [...page.document.querySelectorAll("[data-products] .chip-evidence")].map((node) => node.textContent.trim());
     assert.deepEqual(rowBadges.sort(), ["官方订购入口", "抓取失败", "精确库存 3", "第三方快照"].sort());
+  });
+  await t.test("source health counts blocked official catalogs separately from final row outcomes", async () => {
+    const row = (id, sourceId, strategy, attempts) => ({
+      ...payload.products[0], id, sourceId, adapter: "aaitr_store", status: "unavailable",
+      stockCount: null, orderUrl: null, raw: { strategy, attempts }
+    });
+    const blocked = (strategy) => ({ strategy, outcome: "blocked" });
+    const main = "reader_snapshot";
+    const first = row("first", "a", main, [blocked("direct_http")]);
+    const controls = [
+      row("discovery", "b", main, [blocked("discovery")]),
+      row("reader", "b", main, [blocked("reader_snapshot")]),
+      row("direct success", "c", "direct_http", [blocked("direct_http")]),
+      row("parse failure", "c", main, [{ strategy: "direct_http", outcome: "parse_error" }]),
+      row("legacy", "b", main, undefined)
+    ];
+    for (const [products, expected] of [
+      [[first, row("same", "a", main, [blocked("headless_chrome")]), ...controls], 1],
+      [[first, row("other", "d", main, [blocked("discovered_http")]), ...controls], 2],
+      [controls, 0]
+    ]) {
+      page.click("[data-refresh]");
+      await settle("success", { ...payload, generatedAt: new Date(now).toISOString(),
+        sourceCount: new Set(products.map((p) => p.sourceId)).size,
+        summary: { total: products.length, unavailable: products.length }, products });
+      const note = expected ? ` · ${expected} 个来源使用第三方快照（官方目录访问受阻）` : "";
+      for (let turn = 0; turn < 2; turn++) {
+        assert.equal(page.text("[data-monitor-status]"), expected ? "监控有异常源" : "监控快照已加载");
+        assert.equal(page.document.querySelector("[data-monitor-status]").classList.contains("has-warning"), expected > 0);
+        page.tick(60_000);
+      }
+      assert.equal(page.text("[data-monitor-summary]"), `未取得数据：访问受阻 0 条 · 抓取失败 0 条${note}`);
+      page.finishAnimations();
+      assert.equal(page.text("[data-stat-unavailable]"), String(products.length));
+      assert.equal(page.text("[data-ring-pct]"), "0%");
+    }
   });
   await t.test("catalog-only evidence stays unverified when a snapshot lacks stored badges", async () => {
     const products = [

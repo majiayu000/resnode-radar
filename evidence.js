@@ -23,3 +23,13 @@ export function hasFetchError(product) {
     ((product.status == null || product.status === "unknown") &&
       /\berror\b|抓取失败|fetch failed|timeout/i.test(product.evidence ?? ""));
 }
+
+export function isCatalogAttempt(attempt) {
+  const strategy = attempt?.strategy;
+  return strategy === "direct_http" || strategy === "discovered_http" || strategy === "headless_chrome";
+}
+
+export function hasBlockedCatalogFallback(product) {
+  return product.raw?.strategy === "reader_snapshot" && Array.isArray(product.raw.attempts) &&
+    product.raw.attempts.some((attempt) => isCatalogAttempt(attempt) && attempt.outcome === "blocked");
+}
