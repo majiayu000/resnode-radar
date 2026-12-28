@@ -33,3 +33,16 @@ export function hasBlockedCatalogFallback(product) {
   return product.raw?.strategy === "reader_snapshot" && Array.isArray(product.raw.attempts) &&
     product.raw.attempts.some((attempt) => isCatalogAttempt(attempt) && attempt.outcome === "blocked");
 }
+
+// Relative checkout links are meaningful only while parsing a catalog.
+// Published rows need an absolute web URL that the dashboard can use.
+export function parseWebOrderUrl(value, base) {
+  if (typeof value !== "string" || !value.trim() ||
+      (base === undefined && !/^https?:\/\//i.test(value))) return null;
+  try {
+    const url = new URL(value, base);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname ? url : null;
+  } catch {
+    return null;
+  }
+}

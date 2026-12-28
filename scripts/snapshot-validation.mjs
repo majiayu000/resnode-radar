@@ -1,3 +1,4 @@
+import { parseWebOrderUrl } from "../evidence.js";
 import { isObservationTime } from "./observation-time.mjs";
 import { isOfficialAaitrStock, statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 
@@ -40,6 +41,9 @@ export function validateSnapshot(payload, configured) {
     }
     if (product.status === "available" && product.stockCount === 0) {
       fail(`available product ${product.id} contradicts zero stockCount`);
+    }
+    if (product.orderUrl != null && !parseWebOrderUrl(product.orderUrl)) {
+      fail(`product ${product.id} orderUrl must be an absolute HTTP(S) URL when supplied`);
     }
     const positiveReaderHeading = product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot"
       && product.evidenceLevel?.value === "snapshot" && product.stockCount == null

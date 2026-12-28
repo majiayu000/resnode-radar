@@ -183,3 +183,17 @@ test("a checkout URL cannot justify a false stock count", async (t) => {
     });
   }
 });
+
+test("published order links must be absolute web URLs, even if stock is known", async () => {
+  const { validateSnapshot } = await import("./snapshot-validation.mjs");
+  for (const [orderUrl, stockCount, valid] of [
+    ["mailto:orders@example.invalid", null, false], ["https://[", null, false],
+    ["/store/group/plan", 2, false], [{ href: product.orderUrl }, 2, false],
+    [product.orderUrl, null, true], [null, 2, true]
+  ]) {
+    const row = { ...product, orderUrl, stockCount };
+    const payload = { schemaVersion: 1, generatedAt: row.fetchedAt, sourceCount: 1,
+      products: [row], summary: { ...summary, total: 1, blocked: 0 } };
+    assert.equal(validateSnapshot(payload).length === 0, valid, JSON.stringify(orderUrl));
+  }
+});

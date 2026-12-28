@@ -24,11 +24,6 @@ function cleanText(value) {
     .trim();
 }
 
-function absoluteUrl(base, href) {
-  if (!href || href === "#") return null;
-  return new URL(href, base).toString();
-}
-
 function statusRank(status) {
   if (status === "available") return 1;
   if (status === "unavailable") return 2;
@@ -967,7 +962,7 @@ async function monitorSource(source) {
       return parseZlidcProductWrap(source, fetchResult, fetchResult.fetchedAt, { cleanText, parsePriceValue, manualConfirmationPattern });
     }
     if (source.adapter === "lagom_product_list") {
-      return parseLagomProductList(source, fetchResult, fetchResult.fetchedAt, { absoluteUrl, cleanText, nodeLines, parsePriceValue });
+      return parseLagomProductList(source, fetchResult, fetchResult.fetchedAt, { cleanText, nodeLines, parsePriceValue });
     }
     throw new Error(`Unsupported adapter: ${source.adapter}`);
   } catch (error) {

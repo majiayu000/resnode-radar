@@ -588,3 +588,25 @@ test("Lagom availability ignores stock labels withdrawn with del or s", () => {
     assert.deepEqual([row?.status, row?.stockCount, row?.evidenceLevel.value], [status, count, badge], name);
   }
 });
+
+test("non-web and malformed order links do not hide or qualify Lagom plans", () => {
+  const base = "https://catalog.example.invalid/store/group/";
+  const email = '<a href="mailto:orders@example.invalid">Order by email</a>';
+  const broken = '<a href="https://[">Order</a>';
+  const web = '<a href="live">Order</a>';
+  const cases = [
+    ["Email", "", email, "unknown", null, null, "unverified"],
+    ["Broken", "", broken, "unknown", null, null, "unverified"],
+    ["Alternative", "", email + broken + web, "available", null, base + "live", "official-order"],
+    ["Stock", "4 可用", email, "available", 4, null, "stock-count"],
+    ["Sibling", "", '<a href="/store/group/sibling">Order</a>', "available", null, base + "sibling", "official-order"]
+  ];
+  const html = cases.map(([name, stock, links]) =>
+    card({ name, stock }).replace(/<\/div>\s*$/, links + "</div>")).join("");
+  const { products, summary } = runMonitor(html, { finalUrl: base });
+  assert.deepEqual(summary, { total: 5, available: 3, unavailable: 0, unknown: 2, blocked: 0, error: 0 });
+  for (const [name, , , status, count, url, badge] of cases) {
+    const row = products.find((item) => item.name === name);
+    assert.deepEqual([row?.status, row?.stockCount, row?.orderUrl, row?.evidenceLevel.value], [status, count, url, badge], name);
+  }
+});

@@ -1,4 +1,5 @@
 import { parse } from "node-html-parser";
+import { parseWebOrderUrl } from "../../evidence.js";
 import { isDisabledOrderLink } from "./whmcs-checkout.mjs";
 
 const defaultCardSelector = ".product, .package";
@@ -160,7 +161,7 @@ function catalogStoreKey(url) {
   return url.origin + path;
 }
 
-function planLinks(card, baseUrl, sourceUrl, absoluteUrl, cleanText) {
+function planLinks(card, baseUrl, sourceUrl, cleanText) {
   const catalogs = new Set([baseUrl, sourceUrl].map((url) => catalogStoreKey(new URL(url))).filter(Boolean));
   let disabledUrl = null;
   const links = card.querySelectorAll("a");
@@ -169,8 +170,9 @@ function planLinks(card, baseUrl, sourceUrl, absoluteUrl, cleanText) {
     const href = link.getAttribute("href");
     if (!href || href === "#" || /cart\.php\?a=view/i.test(href)) continue;
     if (/立即购买|立即订购|在线订购|Order|Buy|Purchase/i.test(text) || /\/store\//i.test(href)) {
-      const url = absoluteUrl(baseUrl, href);
-      const target = new URL(url);
+      const target = parseWebOrderUrl(href, baseUrl);
+      if (!target) continue;
+      const url = target.href;
       // A link back to the source/observed listing cannot establish checkout.
       // Other query parameters may represent an actual checkout action.
       if ([...target.searchParams.keys()].every((key) => key === "rp") &&
@@ -195,7 +197,7 @@ function recordId(source, name, identityUrl, index) {
 }
 
 export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
-  const { absoluteUrl, cleanText, nodeLines, parsePriceValue } = helpers;
+  const { cleanText, nodeLines, parsePriceValue } = helpers;
   const root = parse(fetchResult.html);
   const cards = root.querySelectorAll(source.cardSelector ?? defaultCardSelector);
   if (cards.length === 0) throw new Error("Lagom product cards not found");
@@ -219,7 +221,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
       ? quotedPrice(offerCard, offerLines, price, cleanText)
       : { label: null, period: "" };
     const features = lagomFeatureMap(card, lines, cleanText);
-    const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, absoluteUrl, cleanText);
+    const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, cleanText);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
     // English labels are parsed case-insensitively. Fold only the display
