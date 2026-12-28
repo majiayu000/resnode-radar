@@ -207,6 +207,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     });
   }
   const onlyError = { ...payload.products[0], status: "error", stockCount: null, orderUrl: null };
+  const preciseEvidence = { value: "stock-count", label: "精确库存", className: "is-count" };
   for (const [name, sample] of [
     ["impossible 200% orderability", { ...payload, summary: { ...payload.summary, available: 2 } }],
     ["swapped status buckets with the correct total", { ...payload, products: [onlyError] }],
@@ -214,7 +215,14 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     ["numeric string bucket", { ...payload, summary: { ...payload.summary, blocked: "0" } }],
     ["unexpected row status", { ...payload, products: [{ ...payload.products[0], status: "retired" }] }],
     ["inflated source count", { ...payload, sourceCount: 2 }],
-    ["unidentified source", { ...payload, products: [{ ...payload.products[0], sourceId: " " }] }]
+    ["unidentified source", { ...payload, products: [{ ...payload.products[0], sourceId: " " }] }],
+    ...[
+      ["boolean stock count", true], ["whitespace stock count", " "], ["negative stock count", -2],
+      ["fractional stock count", 1.5], ["unsafe stock count", Number.MAX_SAFE_INTEGER + 1],
+      ["string stock count", "7"], ["available with zero stock", 0]
+    ].map(([name, stockCount]) => [name, { ...payload, products: [{ ...payload.products[0], stockCount }] }]),
+    ["precise stock evidence without a count", { ...payload, products: [{ ...payload.products[0], stockCount: null, evidenceLevel: preciseEvidence }] }],
+    ["precise stock evidence with zero stock", { ...payload, products: [{ ...payload.products[0], status: "unavailable", stockCount: 0, evidenceLevel: preciseEvidence, orderUrl: null }], summary: { ...payload.summary, available: 0, unavailable: 1 } }]
   ]) {
     await t.test(`rejects ${name} before drawing inventory or its health indicators`, async () => {
       page.click("[data-refresh]");
@@ -880,7 +888,9 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       ["Unavailable omitted", "unavailable", undefined, "未注明", "不可订购"],
       ["Available remaining", "available", 7, "7", "可订购"],
       ["Available order only", "available", null, "未注明", "可订购"],
+      ["Available omitted", "available", undefined, "未注明", "可订购"],
       ["Unknown", "unknown", null, "未注明", "未知"],
+      ["Unknown remaining", "unknown", 4, "4", "未知"],
       ["Blocked", "blocked", null, "未注明", "被阻断"],
       ["Failed", "error", null, "未注明", "抓取失败"]
     ];
@@ -904,7 +914,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     }));
     const snapshot = {
       ...payload, schemaVersion: 1, products,
-      summary: { total: products.length, available: 2, unavailable: 4, unknown: 1, blocked: 1, error: 1 }
+      summary: { total: products.length, available: 3, unavailable: 4, unknown: 2, blocked: 1, error: 1 }
     };
     const { validateSnapshot } = await import("./snapshot-validation.mjs");
     assert.deepEqual(validateSnapshot(snapshot), []);
