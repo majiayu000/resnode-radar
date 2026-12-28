@@ -230,6 +230,35 @@ const challenge = { body: "Cloudflare Ray ID" };
 const readerEnabled = { readerSnapshot: { enabled: true, urls: [sourceUrl] } };
 const fallbackUrl = "https://www.aaitr.com/store/secondary";
 
+// Terminal diagnostics describe the same official observation as the row.
+for (const [label, routes, options, expected] of [
+  ["no catalog response", { [sourceUrl]: { error: "Synthetic transport failure" } },
+    {}, /no official catalog response/],
+  ["HTTP error", { [sourceUrl]: { status: 503 } },
+    {}, /official catalog returned HTTP 503/],
+  ["catalog parse error", { [sourceUrl]: noCards },
+    {}, /no parseable product data/],
+  ["last observed HTTP error survives transport failure", {
+    [sourceUrl]: { status: 503 }, [fallbackUrl]: { error: "Synthetic transport failure" }
+  }, { fallbackUrls: [fallbackUrl] }, /official catalog returned HTTP 503/],
+  ["later HTTP error follows parse error", {
+    [sourceUrl]: noCards, [fallbackUrl]: { status: 502 }
+  }, { fallbackUrls: [fallbackUrl] }, /official catalog returned HTTP 502/],
+  ["genuine official block remains authoritative", {
+    [sourceUrl]: { status: 403, ...challenge }, [fallbackUrl]: { status: 503 }
+  }, { fallbackUrls: [fallbackUrl] }, /anti-bot challenge/],
+  ["Reader response is not an official response", {
+    [sourceUrl]: { error: "Synthetic transport failure" }, [readerUrlForSource]: { status: 503 }
+  }, readerEnabled, /no official catalog response/]
+]) {
+  test(`terminal evidence explains ${label}`, () => {
+    const { products: [row] } = runMonitor(routes, options, { validate: true });
+    assert.match(row.evidence, expected);
+    assert.equal(row.error, row.evidence);
+    assert.equal(row.orderUrl, null);
+  });
+}
+
 for (const [label, routes, extra, status, officialUrl, httpStatus, outcomes] of [
   ["Reader alone returns a challenge", { [sourceUrl]: noCards, [readerUrlForSource]: challenge },
     {}, "error", sourceUrl, 200, ["parse_error", "blocked"]],

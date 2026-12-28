@@ -885,7 +885,14 @@ async function monitorAaitrStore(source) {
     const reason = `AaITR official catalog returned an anti-bot challenge; see ${attempts.length} attempt(s)`;
     return [blockedRecord(source, response, reason, { raw: { attempts } })];
   }
-  const reason = `AaITR product parser could not find live product data after ${attempts.length} attempt(s)`;
+  // Explain the same official observation used for the row's URL and time.
+  // An HTTP or transport failure can occur before the product parser runs.
+  const detail = observed?.outcome === "http_error"
+    ? `AaITR official catalog returned HTTP ${observed.httpStatus}`
+    : observed?.outcome === "parse_error"
+      ? "AaITR official catalog response contained no parseable product data"
+      : "AaITR monitoring obtained no official catalog response";
+  const reason = `${detail}; see ${attempts.length} attempt(s)`;
   return [errorRecord(source, response, new Error(reason), { raw: { attempts } })];
 }
 
