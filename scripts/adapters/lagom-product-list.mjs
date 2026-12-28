@@ -168,10 +168,13 @@ function planLinks(card, baseUrl, sourceUrl, cleanText) {
   for (const link of links) {
     const text = cleanText(link.text);
     const href = link.getAttribute("href");
-    if (!href || href === "#" || /cart\.php\?a=view/i.test(href)) continue;
+    if (!href || href === "#") continue;
     if (/立即购买|立即订购|在线订购|Order|Buy|Purchase/i.test(text) || /\/store\//i.test(href)) {
       const target = parseWebOrderUrl(href, baseUrl);
       if (!target) continue;
+      // Cart navigation is not a plan checkout, regardless of query ordering.
+      if (/\/cart\.php$/i.test(target.pathname) && [...target.searchParams].some(([key, value]) =>
+        key.toLowerCase() === "a" && /^view/i.test(value))) continue;
       const url = target.href;
       // A link back to the source/observed listing cannot establish checkout.
       // Other query parameters may represent an actual checkout action.

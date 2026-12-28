@@ -534,6 +534,10 @@ test("Lagom ignores links to its known catalog but retains genuine order paths",
     ["Other store", "", '<a href="/second/store/current">Order</a>', "/second/store/current", null, "available", "offline-other-store"],
     ["Cart", "", '<a href="/billing/cart.php?a=add&amp;pid=12">Order</a>', "/billing/cart.php?a=add&pid=12", null, "available", "offline:pid:12"],
     ["Order query", "", '<a href="/billing/store/current?a=add&amp;pid=13">Order</a>', "/billing/store/current?a=add&pid=13", null, "available", "offline:pid:13"],
+    ["View cart", "", '<a href="/billing/cart.php?lang=en&amp;a=view">Order</a>', null, null, "unknown", "offline-view-cart"],
+    ["Encoded view", "", '<a href="/billing/cart.php?%61=%76iew">Order</a>', null, null, "unknown", "offline-encoded-view"],
+    ["View then add", "", '<a href="/billing/cart.php?lang=en&amp;a=view">Order</a><a href="/billing/cart.php?pid=14&amp;a=add">Order</a>', "/billing/cart.php?pid=14&a=add", null, "available", "offline:pid:14"],
+    ["Return path", "", '<a href="/billing/cart.php?a=add&amp;pid=15&amp;return=/cart.php?a=view">Order</a>', "/billing/cart.php?a=add&pid=15&return=/cart.php?a=view", null, "available", "offline:pid:15"],
     ["Empty", "", "", null, null, "unknown", "offline-empty"]
   ];
   const { products, summary } = runMonitor(cases.map(([name, stock, links]) =>
@@ -549,7 +553,7 @@ test("Lagom ignores links to its known catalog but retains genuine order paths",
       [expectedUrl, stock, status, id, badge], name);
     assert.equal(row.riskTags.some((tag) => tag.value === "order-only"), Boolean(expectedUrl) && stock === null, name);
   }
-  assert.deepEqual([summary.total, summary.available, summary.unknown], [11, 6, 5]);
+  assert.deepEqual([summary.total, summary.available, summary.unknown], [15, 8, 7]);
 });
 
 test("explicit compound Lagom fields do not replace CPU, disk, bandwidth or IP quantities", () => {
