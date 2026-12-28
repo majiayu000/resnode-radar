@@ -271,3 +271,38 @@ test("explicit challenge header classifies successful HTTP responses across cata
     assert.equal(row.orderUrl, null, id);
   }
 });
+
+test("VIRCS counts only explicitly payable stocked plans as available", () => {
+  const cases = [
+    ["boolean-on", true, 2, "available", true],
+    ["boolean-off", false, 2, "unavailable", false],
+    ["text-off", "false", 2, "unavailable", false],
+    ["text-zero", "0", 2, "unavailable", false],
+    ["text-on", " TRUE ", 2, "available", true],
+    ["text-one", "1", 2, "available", true],
+    ["numeric-on", 1, 2, "available", true],
+    ["numeric-off", 0, 2, "unavailable", false],
+    ["missing", undefined, 2, "unknown", false],
+    ["unrecognized", "pending", 2, "unknown", false],
+    ["object", {}, 2, "unknown", false],
+    ["sold-out", true, 0, "unavailable", true],
+    ["zero-without-flag", undefined, 0, "unavailable", false]
+  ];
+  const sources = cases.map(([id]) => ({ id, url: `https://fixture.invalid/products/${id}` }));
+  const routes = Object.fromEntries(cases.map(([, payable, available], i) => [
+    sources[i].url, { body: productHtml({ data: { ...product, payable }, available }) }
+  ]));
+  const { payload } = runMonitor(routes, sources[0], sources.slice(1));
+  assert.deepEqual(payload.summary, { total: 13, available: 4, unavailable: 6, unknown: 3, blocked: 0, error: 0 });
+  const bySource = new Map(payload.products.map((row) => [row.sourceId, row]));
+  for (const [i, [id, payable, count, status, hasOrderUrl]] of cases.entries()) {
+    const row = bySource.get(id);
+    assert.equal(row.status, status, id);
+    assert.equal(row.stockCount, count, id);
+    assert.equal(row.sourceUrl, sources[i].url, id);
+    assert.equal(row.orderUrl, hasOrderUrl ? sources[i].url : null, id);
+    assert.deepEqual(row.raw.payable, payable, id);
+    assert.equal(row.statusLabel, status === "available" ? "可订购 · 2" : status === "unavailable" ? "不可订购" : "未知", id);
+    assert.equal(row.riskTags.some((tag) => tag.value === "unknown-status"), status === "unknown", id);
+  }
+});

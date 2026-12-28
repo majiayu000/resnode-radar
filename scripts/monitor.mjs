@@ -311,6 +311,14 @@ function parseVircs(source, fetchResult) {
     throw new Error("VIRCS props.data.available missing or invalid");
   }
 
+  // A serialized false flag is not an order path. Keep a known count even
+  // when the provider does not supply a recognizable payment flag.
+  const flag = typeof product.payable === "string" ? product.payable.trim().toLowerCase() : product.payable;
+  const payable = [true, 1, "1", "true"].includes(flag) ? true
+    : [false, 0, "0", "false"].includes(flag) ? false : null;
+  const status = available === 0 || payable === false ? "unavailable"
+    : payable === true ? "available" : "unknown";
+
   const description = Array.isArray(product.description) ? product.description : [];
   const byKey = Object.fromEntries(description.map((item) => [cleanText(item.key), cleanText(item.value)]));
   const summary = data.summary ?? {};
@@ -330,10 +338,10 @@ function parseVircs(source, fetchResult) {
       bandwidth,
       price,
       priceValue: parsePriceValue(price),
-      status: available > 0 && product.payable ? "available" : "unavailable",
-      statusLabel: available > 0 && product.payable ? `可订购 · ${available}` : "不可订购",
+      status,
+      statusLabel: status === "available" ? `可订购 · ${available}` : status === "unavailable" ? "不可订购" : "未知",
       stockCount: available,
-      orderUrl: source.url,
+      orderUrl: payable === true ? source.url : null,
       evidence: `VIRCS props.data.available=${available}; total=${data.total ?? "unknown"}`,
       raw: {
         productId: product.id,
