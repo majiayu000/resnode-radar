@@ -26,3 +26,22 @@ test("source failures remain visible without counting as observed IP types", (t)
     assert.deepEqual(visibleProducts().map(({ id }) => id).sort(), ids, category);
   }
 });
+
+test("English IP labels are not evidence inside other words or non- compounds", (t) => {
+  const original = { products: state.products, activeCategory: state.activeCategory };
+  t.after(() => Object.assign(state, original));
+  state.products = [
+    ["route", "Alternative route"], ["dc", "Nonresidential VPS"], ["neg", "Non-native IP"],
+    ["mixed", "Non-residential, Native IPv4"], ["compact", "RESIDENTIALIPv6"],
+    ["native", "NativeIP"], ["zh", "原生 IP"]
+  ].map(([id, name], index) => normalizeProduct({ id, name, status: "available" }, index));
+
+  for (const [category, ids] of [
+    ["pending", ["dc", "neg", "route"]],
+    ["residential", ["compact"]],
+    ["native", ["mixed", "native", "zh"]]
+  ]) {
+    state.activeCategory = category;
+    assert.deepEqual(visibleProducts().map(({ id }) => id).sort(), ids, category);
+  }
+});
