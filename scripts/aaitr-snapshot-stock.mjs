@@ -1,7 +1,7 @@
 // Keep direct cards, Reader headings and publication validation on the same
 // vocabulary. A negated phrase must never be reduced to its "in stock" suffix.
-const negative = /\b(?:Sold Out|Out of Stock|(?:Currently )?Not (?:Currently )?in Stock|No Longer in Stock)\b|已售罄|售罄|缺货|无货/i;
-const positive = /\b(?:Limited Stock|Plenty in Stock|In Stock)\b|库存充足|库存不足|有货/i;
+const negative = /\b(?:Sold Out|Out of Stock|(?:Currently )?Not (?:Currently )?in Stock|No Longer in Stock)\b|已售罄|售罄|缺[货貨]|[无無][货貨]|[没沒]有[货貨]/i;
+const positive = /\b(?:Limited Stock|Plenty in Stock|In Stock)\b|库存充足|库存不足|有[货貨]/i;
 const labels = negative.source + "|" + positive.source;
 const heading = new RegExp("^(.+?)\\s+(" + labels + ")\\s*$", "i");
 const stockWords = new RegExp(labels, "gi");
