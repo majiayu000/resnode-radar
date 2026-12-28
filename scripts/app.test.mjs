@@ -89,6 +89,14 @@ const payload = {
   products: [{ id: "synthetic", sourceId: "test", provider: "Synthetic only", name: "Synthetic product", status: "available", stockCount: 3, orderUrl: "https://example.invalid/order" }]
 };
 
+function assertCategoryState(page, active) {
+  for (const button of page.document.querySelectorAll("[data-category]")) {
+    const selected = button.dataset.category === active;
+    assert.equal(button.getAttribute("aria-pressed"), String(selected), button.dataset.category);
+    assert.equal(button.classList.contains("is-active"), selected, button.dataset.category);
+  }
+}
+
 function assertUnknownCategories(page, distribution) {
   for (const category of ["all", "home", "residential", "native", "dual-isp", "pending"]) {
     assert.equal(page.text(`[data-count-${category}]`), "-", category);
@@ -160,6 +168,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
   };
   await t.test("initial markup keeps category counts unknown before the script runs", () => {
     assertUnknownCategories(page, "等待监控数据");
+    assertCategoryState(page, "all");
   });
   await import("../app.js");
   await t.test("initial pending request shows loading", assertLoading);
@@ -699,7 +708,9 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
       .filter((opt) => opt.getAttribute("value") !== "all").map((opt) => opt.textContent).sort();
     const count = (s) => assert.equal(page.text("[data-result-count]"), s);
     await load(products);
+    assertCategoryState(page, "all");
     page.click('.dist-row[data-category="home"]');
+    assertCategoryState(page, "home");
     count("显示 3 / 3 条");
     assert.deepEqual(options("provider"), ["Alpha (2)", "Beta (1)"]);
     assert.deepEqual(options("region"), ["East (2)", "West (1)"]);
@@ -711,6 +722,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     page.change("[data-filter-provider]", "Beta");
     count("显示 1 / 3 条");
     page.click('.cat[data-category="native"]');
+    assertCategoryState(page, "native");
     count("显示 0 / 2 条");
     assert.equal(page.document.querySelector("[data-filter-provider]").value, "Beta");
     assert.deepEqual(options("provider"), ["Alpha (1)", "Beta (0)"], "keep an active incompatible choice visible");
@@ -725,6 +737,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.deepEqual(options("region"), ["South (1)"]);
     page.click("[data-filter-reset]");
     await load(products.slice(0, 3));
+    assertCategoryState(page, "all");
     count("显示 3 / 3 条");
     assert.deepEqual(options("provider"), ["Alpha (2)", "Beta (1)"], "recompute after a refresh removes the active category");
   });
@@ -787,6 +800,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     }
 
     await reload("success", [other, home]);
+    assertCategoryState(page, "home");
     assert.equal(page.text("[data-title-category]"), "真家宽");
     assert.ok(page.document.querySelector('.cat[data-category="home"]').classList.contains("is-active"));
     for (const view of ["[data-products]", "[data-mobile-products]"]) {
