@@ -851,6 +851,67 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     });
   }
 
+  await t.test("stock quantity is independent of orderability in all inventory views", async () => {
+    const cases = [
+      ["Unavailable unreported", "unavailable", null, "未注明", "不可订购"],
+      ["Unavailable empty", "unavailable", 0, "0", "不可订购"],
+      ["Unavailable remaining", "unavailable", 7, "7", "不可订购"],
+      ["Unavailable omitted", "unavailable", undefined, "未注明", "不可订购"],
+      ["Available remaining", "available", 7, "7", "可订购"],
+      ["Available order only", "available", null, "未注明", "可订购"],
+      ["Unknown", "unknown", null, "未注明", "未知"],
+      ["Blocked", "blocked", null, "未注明", "被阻断"],
+      ["Failed", "error", null, "未注明", "抓取失败"]
+    ];
+    const products = cases.map(([name, status, stockCount, quantity, statusLabel], i) => ({
+      id: `fixture-${i}`, name, status, statusLabel,
+      ...(stockCount === undefined ? {} : { stockCount }),
+      sourceId: "synthetic", provider: "Synthetic only", category: "pending",
+      adapter: "synthetic", sourceUrl: "https://example.invalid/catalog",
+      orderUrl: status === "available" ? "https://example.invalid/order" : null,
+      fetchedAt: payload.generatedAt, evidence: "Offline fixture",
+      evidenceLevel: {
+        unavailable: { value: "unavailable", label: "不可订购", className: "is-unavailable" },
+        available: stockCount > 0
+          ? { value: "stock-count", label: `精确库存 ${quantity}`, className: "is-count" }
+          : { value: "official-order", label: "官方订购入口", className: "is-official" },
+        unknown: { value: "unverified", label: "证据待核验", className: "is-unknown" },
+        blocked: { value: "blocked", label: "直连受阻", className: "is-blocked" },
+        error: { value: "error", label: "抓取失败", className: "is-error" }
+      }[status],
+      riskTags: [{ value: "synthetic", label: "Offline fixture", severity: "low" }]
+    }));
+    const snapshot = {
+      ...payload, schemaVersion: 1, products,
+      summary: { total: products.length, available: 2, unavailable: 4, unknown: 1, blocked: 1, error: 1 }
+    };
+    const { validateSnapshot } = await import("./snapshot-validation.mjs");
+    assert.deepEqual(validateSnapshot(snapshot), []);
+    page.click("[data-refresh]");
+    await settle("success", snapshot);
+    page.click('[data-category="all"]');
+    page.click("[data-filter-reset]");
+
+    const expected = new Map(cases.map(([name, , , quantity, statusLabel]) => [name, [quantity, statusLabel]]));
+    for (const [name] of cases) page.clickInTable(`[aria-label="${name}的产品详情"]`);
+    const verify = (selector, nameIn) => {
+      const cards = page.document.querySelectorAll(selector);
+      assert.equal(cards.length, cases.length);
+      for (const card of cards) {
+        const cells = new Map(card.querySelectorAll("dt").map(dt => [dt.textContent, dt.nextElementSibling.textContent]));
+        const name = nameIn(card, cells);
+        assert.ok(expected.has(name), name);
+        assert.deepEqual([cells.get("库存"), cells.get("状态")], expected.get(name), `${selector}: ${name}`);
+      }
+    };
+    verify(".row-detail", (_, cells) => cells.get("产品"));
+    verify(".mobile-product-card", card => card.querySelector("h3").textContent);
+    for (const box of page.document.querySelectorAll("[data-mobile-products] input[data-select]")) page.check(box);
+    page.click("[data-open-compare]");
+    verify(".compare-card", card => card.querySelector("p").textContent);
+    page.document.querySelector("[data-compare-dialog]").close();
+  });
+
   const compareProducts = ["Old A", "Old B"].map(name => ({ ...payload.products[0], name, id: name }));
   const comparePayload = { ...payload, summary: { ...payload.summary, total: 2, available: 2 }, products: compareProducts };
   await t.test("selected plans can open their comparison from either inventory layout", async () => {
