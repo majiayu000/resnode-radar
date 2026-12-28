@@ -79,14 +79,25 @@ export function validateSnapshot(payload, configured) {
   // source must leave a blocked/error record rather than disappearing, even if
   // the snapshot's own counters have been adjusted to match the remaining rows.
   if (configured !== undefined) {
-    const expected = new Set();
+    const expected = new Map();
     if (!Array.isArray(configured)) fail("monitor/sources.json must contain an array");
     for (const source of Array.isArray(configured) ? configured : []) {
       if (typeof source?.id !== "string" || !source.id.trim()) fail("configured source must have a nonempty string id");
       else if (expected.has(source.id)) fail(`duplicate configured source id: ${source.id}`);
-      else expected.add(source.id);
+      else expected.set(source.id, source);
     }
-    for (const id of expected) {
+    for (const row of Array.isArray(payload.products) ? payload.products : []) {
+      const source = expected.get(row?.sourceId);
+      if (!source) continue;
+      // These fields come from configuration on every adapter, including failed
+      // observations. The observed source URL can legitimately differ for Reader.
+      for (const field of ["provider", "category", "adapter"]) {
+        if (Object.hasOwn(source, field) && row[field] !== source[field]) {
+          fail(`product ${row.id} ${field} does not match configured source: ${source.id}`);
+        }
+      }
+    }
+    for (const id of expected.keys()) {
       if (!representedSources.has(id)) fail(`missing records for configured source: ${id}`);
     }
     for (const id of representedSources) {
