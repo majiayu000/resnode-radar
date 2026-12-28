@@ -209,12 +209,17 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
     const offerLines = offerCard === card ? lines : nodeLines(offerCard, cleanText);
     const offerText = cleanText(offerLines.join(" "));
     const price = extractPrice(offerCard, offerText, cleanText);
-    if (!name || !price || /购买建议|精选|ZoroCare/i.test(name)) return;
+    if (!name || /购买建议|精选|ZoroCare/i.test(name)) return;
 
-    const { label: priceLabel, period } = quotedPrice(offerCard, offerLines, price, cleanText);
+    // A price is not required to report observed stock, but an unpriced card
+    // without stock evidence may be a navigation or promotional card.
+    const stock = stockState(offerText);
+    if (!price && stock.count === null) return;
+    const { label: priceLabel, period } = price
+      ? quotedPrice(offerCard, offerLines, price, cleanText)
+      : { label: null, period: "" };
     const features = lagomFeatureMap(card, lines, cleanText);
     const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, absoluteUrl, cleanText);
-    const stock = stockState(offerText);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
     // English labels are parsed case-insensitively. Fold only the display
@@ -269,7 +274,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
     });
   });
 
-  if (records.length === 0) throw new Error("Lagom product cards found but no priced products");
+  if (records.length === 0) throw new Error("Lagom product cards found but no priced or stock-backed products");
   // Only colliding name fallbacks need positions; ':' cannot occur in a name slug.
   const fallbackCounts = new Map();
   for (const record of records) {

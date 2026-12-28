@@ -267,6 +267,42 @@ test("a positive Lagom stock count passes publication without an order link", ()
   assert.equal(plan.orderUrl, null);
 });
 
+test("Lagom retains unpriced plans with explicit stock evidence", () => {
+  const unpriced = [
+    card({ name: "Unpriced available", stock: "3 可用" }),
+    card({ name: "Unpriced sold out", stock: "Sold Out" })
+  ].map((html) => html.replace(/<div class="price-amount">[^<]*<\/div><div class="price-cycle">[^<]*<\/div>/, ""));
+  const priced = card({ name: "Priced plan", href: "/cart.php?a=add&amp;pid=7" });
+  const navigation = '<div class="product"><h3>Browse catalog</h3><a href="/index.php?rp=/store/ispip-vps">Order</a></div>';
+  for (const html of [unpriced[0], unpriced[1], [priced, ...unpriced, navigation].join("")]) {
+    const { products, summary } = runMonitor(html);
+    const mixed = html.includes("Priced plan");
+    assert.equal(products.length, mixed ? 3 : 1);
+    assert.equal(summary.error, 0);
+    assert.equal(summary.available, mixed ? 2 : Number(html === unpriced[0]));
+    assert.equal(summary.unavailable, mixed ? 1 : Number(html === unpriced[1]));
+    for (const [name, status, stockCount, level] of [
+      ["Unpriced available", "available", 3, "stock-count"],
+      ["Unpriced sold out", "unavailable", 0, "unavailable"]
+    ]) {
+      if (!html.includes(name)) continue;
+      const plan = products.find((row) => row.name === name);
+      assert.ok(plan, name);
+      assert.equal(plan.status, status);
+      assert.equal(plan.stockCount, stockCount);
+      assert.equal(plan.price, null);
+      assert.equal(plan.priceValue, null);
+      assert.equal(plan.orderUrl, null);
+      assert.equal(plan.evidenceLevel.value, level);
+      assert.ok(plan.riskTags.some((tag) => tag.value === "price-missing"));
+    }
+    if (mixed) {
+      assert.equal(products.find((row) => row.name === "Priced plan").priceValue, 10);
+      assert.ok(!products.some((row) => row.name === "Browse catalog"));
+    }
+  }
+});
+
 test("a priced catalog card alone is not evidence of an official order entry", () => {
   const { products } = runMonitor([
     card({ name: "Catalog only" }),
