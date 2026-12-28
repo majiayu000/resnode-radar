@@ -5,7 +5,7 @@ import { URL } from "node:url";
 import { parse } from "node-html-parser";
 import { validateSnapshot } from "./snapshot-validation.mjs";
 import { blockedFetchEvidence, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
-import { matchSnapshotHeading, statusFromSnapshotStock, stockLabelFromText, stripStockLabels } from "./aaitr-snapshot-stock.mjs";
+import { isOfficialAaitrStock, matchSnapshotHeading, statusFromSnapshotStock, stockLabelFromText, stripStockLabels } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
 import { whmcsCheckout } from "./adapters/whmcs-checkout.mjs";
@@ -22,11 +22,6 @@ function cleanText(value) {
     .replace(/\s+/g, " ")
     .replace(/\u00a0/g, " ")
     .trim();
-}
-
-function absoluteUrl(base, href) {
-  if (!href || href === "#") return null;
-  return new URL(href, base).toString();
 }
 
 function statusRank(status) {
@@ -81,6 +76,9 @@ function evidenceLevel(product) {
   }
   if (hasPreciseStock) {
     return { value: "stock-count", label: `精确库存 ${stockCount}`, className: "is-count", rank: 1 };
+  }
+  if (isOfficialAaitrStock(product)) {
+    return { value: "official-stock", label: "官方有货标记", className: "is-official", rank: 2 };
   }
   if (isReaderSnapshot(product)) {
     return { value: "snapshot", label: "第三方快照", className: "is-snapshot", rank: 4 };
@@ -553,22 +551,26 @@ function parseAaitrStorePage(source, fetchResult, strategy, attempt) {
     const fullText = card.structuredText || card.text || "";
     const name = extractAaitrName(card, index);
     const price = extractAaitrPrice(fullText);
-    const order = card.querySelector('a[href*="cart.php?a=add"], a[href*="/cart.php?a=add"]');
-    const orderUrl = absoluteUrl(fetchResult.finalUrl ?? source.url, order?.getAttribute("href"));
-    const pid = orderUrl ? new URL(orderUrl).searchParams.get("pid") : null;
+    const { id, pid, orderUrl } = whmcsCheckout(card, fetchResult.finalUrl ?? source.url, source.id, index);
     const stockLabel = stockLabelFromText(cleanText(fullText));
     const stockStatus = statusFromSnapshotStock(stockLabel);
-    const availableSignal = stockStatus === "available" || /Order Now|立即购买/i.test(fullText);
+    // A sales phrase or an add-on's availability is not the plan's stock signal.
+    const planStock = stockStatus === "available" && nodeLines(card).some((line) => {
+      if (line === stockLabel) return true;
+      const heading = matchSnapshotHeading(line);
+      return heading && stripStockWords(heading[1]) === name && heading[2] === stockLabel;
+    });
     const features = textFeatureMap(fullText);
     const hardware = cleanText([features.CPU, features["内存"] ?? features.RAM, features["硬盘"] ?? features.Disk].filter(Boolean).join(" / "));
     const bandwidth = cleanText([features["带宽"] ?? features.Bandwidth, features["流量"] ?? features.Traffic, features["转发"] ?? features["Port Forwarding"]].filter(Boolean).join(" / "));
     const hasProductSignal = name && (price || stockLabel || orderUrl || /静态家宽|动态NAT|住宅家宽/i.test(fullText));
     if (!hasProductSignal) return;
 
-    const status = stockStatus === "unavailable" ? "unavailable" : orderUrl || availableSignal ? "available" : "unknown";
+    const status = stockStatus === "unavailable" ? "unavailable" : orderUrl || planStock ? "available" : "unknown";
     const statusLabel = status === "available" ? stockLabel || "可订购" : status === "unavailable" ? stockLabel || "售罄" : "未知";
     records.push(baseRecord(source, fetchResult, {
-      id: `${source.id}-${pid ? `pid-${pid}` : `idx-${index + 1}`}`,
+      id,
+      sourceUrl: fetchResult.finalUrl ?? source.url,
       name,
       region: features["位置"] ?? features.Location ?? source.regionHint ?? null,
       route: features.IP ?? source.routeHint ?? null,
@@ -580,11 +582,12 @@ function parseAaitrStorePage(source, fetchResult, strategy, attempt) {
       status,
       statusLabel,
       stockCount: null,
-      orderUrl: orderUrl ?? source.url,
+      orderUrl,
       evidence: `AaITR ${strategy} parsed WHMCS product; stock=${stockLabel || "not stated"}; order=${orderUrl ? "yes" : "no"}`,
       raw: {
         pid,
         stockLabel,
+        ...(planStock && { stockBasis: "plan_label" }),
         features,
         strategy,
         attempt

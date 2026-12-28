@@ -142,4 +142,4 @@ These labels are evidence and risk signals, not purchase advice.
 
 - "Monitoring implemented" means `data/products.json` was generated from live fetches and the UI displays that JSON.
 - "Blocked" means the monitor reached a provider page but could not access product data because the provider returned an anti-bot/challenge page.
-- "Available" on first-party data means positive stock evidence or an official order path. A positive AaITR Reader heading is labeled as snapshot availability: `stockCount` and `orderUrl` stay null, and `sourceUrl` points to the matching provider catalog.
+- "Available" on first-party data means positive stock evidence or an official order path. On AaITR HTML cards an enabled plan checkout link proves an order path; a standalone or plan-heading positive stock label without a checkout link is qualitative official evidence (`official-stock`). Neither a generic catalog URL nor button wording is a checkout. A positive AaITR Reader heading is labeled as snapshot availability: `stockCount` and `orderUrl` stay null, and `sourceUrl` points to the matching provider catalog.

@@ -1,7 +1,7 @@
-import { statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
+import { isOfficialAaitrStock, statusFromSnapshotStock } from "./aaitr-snapshot-stock.mjs";
 
 const validStatuses = new Set(["available", "unavailable", "unknown", "blocked", "error"]);
-const validEvidenceLevels = new Set(["error", "unavailable", "stock-count", "snapshot", "blocked", "official-order", "unverified"]);
+const validEvidenceLevels = new Set(["error", "unavailable", "stock-count", "snapshot", "blocked", "official-stock", "official-order", "unverified"]);
 
 // Require an unambiguous instant. Date.parse also accepts local dates and
 // normalizes an impossible day (e.g. February 30) into the following month.
@@ -52,8 +52,12 @@ export function validateSnapshot(payload, configured) {
     const positiveReaderHeading = product.adapter === "aaitr_store" && product.raw?.strategy === "reader_snapshot"
       && product.evidenceLevel?.value === "snapshot" && product.stockCount == null
       && product.raw.sourcePageUrl === product.sourceUrl && statusFromSnapshotStock(product.raw.stockLabel) === "available";
-    if (product.status === "available" && !product.orderUrl && !(Number.isSafeInteger(product.stockCount) && product.stockCount > 0) && !positiveReaderHeading) {
-      fail(`available product ${product.id} must include orderUrl or a positive integer stockCount or a labeled positive Reader snapshot`);
+    const positiveOfficialLabel = product.evidenceLevel?.value === "official-stock" && isOfficialAaitrStock(product);
+    if (product.evidenceLevel?.value === "official-stock" && !positiveOfficialLabel) {
+      fail(`product ${product.id} official-stock requires an observed first-party plan label without a count or checkout URL`);
+    }
+    if (product.status === "available" && !product.orderUrl && !(Number.isSafeInteger(product.stockCount) && product.stockCount > 0) && !positiveReaderHeading && !positiveOfficialLabel) {
+      fail(`available product ${product.id} must include orderUrl or a positive integer stockCount or a labeled positive AaITR observation`);
     }
     if (!product.evidenceLevel || typeof product.evidenceLevel !== "object") fail(`product ${product.id} missing evidenceLevel`);
     if (product.evidenceLevel && !validEvidenceLevels.has(product.evidenceLevel.value)) {
