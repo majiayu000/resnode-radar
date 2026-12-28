@@ -21,7 +21,7 @@ export const facetValue = {
 export function filteredProducts(except = null) {
   const query = normalizeSearch(state.filters.search).trim();
   const words = query ? query.split(/\s+/) : [];
-  const active = Object.entries(facetValue).filter(([key]) => key !== except && state.filters[key] !== "all");
+  const active = Object.entries(facetValue).filter(([key]) => key !== except && state.filters[key] !== "");
   return filterBaseProducts().filter((product) =>
     words.every((word) => product._searchText.includes(word)) &&
     active.every(([key, value]) => value(product) === state.filters[key]));
