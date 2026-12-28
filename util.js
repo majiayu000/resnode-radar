@@ -1,3 +1,5 @@
+import { isObservationTime } from "./scripts/observation-time.mjs";
+
 const countAnimations = new WeakMap();
 
 export function formatClock(date) {
@@ -42,7 +44,7 @@ export function normalizeSearch(value) {
 }
 
 export function timestampAgeMs(value, now = Date.now()) {
-  if (typeof value !== "string" || !value) return null;
+  if (!isObservationTime(value)) return null;
   const ageMs = now - Date.parse(value);
   return Number.isFinite(ageMs) && ageMs >= 0 ? ageMs : null;
 }
