@@ -16,6 +16,19 @@ test("recently updated inventory is ordered by instant", async (t) => {
     ["fractional second follows whole second", [
       ["whole", "2026-01-02T00:00:00Z"], ["fraction", "2026-01-02T00:00:00.500Z"]
     ], ["fraction", "whole"]],
+    ["later within the same millisecond is first", [
+      ["a-older", "2026-01-02T00:00:00.1231Z"], ["z-newer", "2026-01-02T00:00:00.1239Z"]
+    ], ["z-newer", "a-older"]],
+    ["offset crossing midnight retains precision beyond milliseconds", [
+      ["a-older", "2026-01-01T15:00:00.000Z"], ["z-newer", "2026-01-02T00:00:00.000000001+09:00"]
+    ], ["z-newer", "a-older"]],
+    ["long fractional tails are not rounded to numbers", [
+      ["a-older", "2026-01-02T00:00:00.123456789012345678901Z"],
+      ["z-newer", "2026-01-02T00:00:00.123456789012345678902Z"]
+    ], ["z-newer", "a-older"]],
+    ["equivalent fractional forms and offsets still use stable order", [
+      ["b", "2026-01-02T09:00:00.1234000+0900"], ["a", "2026-01-02T00:00:00.1234Z"]
+    ], ["a", "b"]],
     ["same instant uses stable order", [
       ["b", "2026-01-02T09:00:00+09:00"], ["a", "2026-01-02T00:00:00Z"]
     ], ["a", "b"]],
