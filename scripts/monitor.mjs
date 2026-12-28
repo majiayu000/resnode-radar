@@ -306,6 +306,16 @@ function parseVircs(source, fetchResult) {
   const data = page?.props?.data;
   const product = data?.data;
   if (!product) throw new Error("VIRCS product payload missing props.data.data");
+  // Same-host redirects and cached detail pages can point at a different plan.
+  // Only numeric detail routes identify a configured SKU; keep aliases compatible.
+  const routeId = (url) => new URL(url).pathname.match(/^\/products\/0*(\d+)\/?$/)?.[1];
+  const expectedId = routeId(source.url);
+  const finalId = routeId(fetchResult.finalUrl || source.url);
+  const reportedId = (typeof product.id === "string" || Number.isSafeInteger(product.id))
+    ? String(product.id).trim().match(/^0*(\d+)$/)?.[1] : undefined;
+  if (expectedId && ((finalId && finalId !== expectedId) || (product.id != null && reportedId !== expectedId))) {
+    throw new Error(`VIRCS product identity does not match configured product ${expectedId}`);
+  }
   const name = cleanText(product.name);
   if (typeof product.name !== "string" || !name) throw new Error("VIRCS product name missing or empty");
   const available = Number(data.available);
