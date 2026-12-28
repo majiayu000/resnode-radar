@@ -740,7 +740,11 @@ function checkInventoryCounts({ products, summary, sourceCount }) {
   if (summary?.total !== products.length) throw new Error("快照记录与汇总数量不一致");
   const counts = new Map(Object.keys(statusLabels).map((status) => [status, 0]));
   const sources = new Set();
+  const ids = new Set();
   for (const row of products) {
+    if (typeof row?.id !== "string" || !row.id.trim()) throw new Error("快照记录缺少产品标识");
+    if (ids.has(row.id)) throw new Error("快照产品标识重复");
+    ids.add(row.id);
     if (!counts.has(row?.status)) throw new Error("快照记录状态不明");
     if (typeof row.sourceId !== "string" || !row.sourceId.trim()) throw new Error("快照记录缺少来源标识");
     // Match publication's quantity checks without requiring newer optional fields.

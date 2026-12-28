@@ -215,6 +215,13 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     ["numeric string bucket", { ...payload, summary: { ...payload.summary, blocked: "0" } }],
     ["unexpected row status", { ...payload, products: [{ ...payload.products[0], status: "retired" }] }],
     ["inflated source count", { ...payload, sourceCount: 2 }],
+    ...[undefined, null, "", " ", 7].map((id) => [`invalid product id ${JSON.stringify(id)}`, {
+      ...payload, products: [{ ...payload.products[0], id }]
+    }]),
+    ...["test", "another-source"].map((sourceId) => [`duplicate product id in ${sourceId}`, {
+      ...payload, sourceCount: sourceId === "test" ? 1 : 2, summary: { total: 2, available: 2 },
+      products: [payload.products[0], { ...payload.products[0], sourceId, name: "Different display name" }]
+    }]),
     ["unidentified source", { ...payload, products: [{ ...payload.products[0], sourceId: " " }] }],
     ...[
       ["boolean stock count", true], ["whitespace stock count", " "], ["negative stock count", -2],
