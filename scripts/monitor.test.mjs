@@ -851,3 +851,41 @@ for (const strategy of ["direct", "reader"]) {
     assert.deepEqual(observed.sort(), expected.sort());
   });
 }
+
+test("AaITR official cards require real plan checkout or explicitly stated plan stock", () => {
+  const link = (query, disabled = false) =>
+    `<a href="/cart.php?${query.replaceAll("&", "&amp;")}"${disabled ? ' aria-disabled="true"' : ""}>Order Now</a>`;
+  const fixtures = [
+    ["TextCTA", "", "<span>立即购买</span>", "unknown", null, "unverified"],
+    ["Annual", "", "<p>renew with Order Now</p>", "unknown", null, "unverified"],
+    ["Disabled", "", link("a=add&pid=3", true), "unknown", null, "unverified"],
+    ["Alternative", "", link("a=add&pid=4", true) + link("a=add&pid=5"), "available", "a=add&pid=5", "official-order"],
+    ["Real", "", link("pid=6&a=add"), "available", "pid=6&a=add", "official-order"],
+    ["Explicit", "In Stock", "", "available", null, "official-stock"],
+    ["Sold", "Sold Out", link("a=add&pid=8"), "unavailable", "a=add&pid=8", "unavailable"],
+    ["Ordinary", "", "", "unknown", null, "unverified"],
+    ["Enabled", "", link("a=add&pid=9"), "available", "a=add&pid=9", "official-order"],
+    ["Addons", "", "<p>Extra volumes In Stock</p>", "unknown", null, "unverified"],
+    ["Standalone", "", "<p>In Stock</p>", "available", null, "official-stock"]
+  ];
+  const html = '<div id="products">' + fixtures.map(([name, label, content]) =>
+    `<div class="card"><h4>${name} ${label}</h4><p>10元</p>${content}</div>`).join("") + "</div>";
+  const observedUrl = new URL("/store/observed", sourceUrl).href;
+  const { products, calls } = runMonitor({ [sourceUrl]: { status: 302, location: observedUrl },
+    [observedUrl]: { body: html } }, {}, { validate: true });
+  assert.deepEqual(calls.map(({ url }) => url), [sourceUrl, observedUrl]);
+  assert.equal(products.length, fixtures.length);
+  for (const [name, , , status, query, level] of fixtures) {
+    const row = products.find((p) => p.name === name);
+    assert.ok(row, name);
+    assert.equal(row.status, status, name);
+    assert.equal(row.sourceUrl, observedUrl, name);
+    assert.equal(row.orderUrl, query ? new URL("/cart.php?" + query, sourceUrl).href : null, name);
+    assert.equal(row.evidenceLevel.value, level, name);
+    assert.equal(normalizeProduct(row, 0)._evidenceBadge.value, level, name);
+    assert.equal(normalizeProduct({ ...row, evidenceLevel: null }, 0)._evidenceBadge.value, level, name);
+    assert.equal(row.stockCount, null, name);
+    if (!row.orderUrl) assert.equal(row.riskTags.some(t => t.value === "order-only"), false, name);
+  }
+  assert.equal(products.find((row) => row.name === "Disabled").raw.pid, "3");
+});

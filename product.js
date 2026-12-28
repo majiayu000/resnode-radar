@@ -1,3 +1,4 @@
+import { isOfficialAaitrStock } from "./scripts/aaitr-snapshot-stock.mjs";
 import { recurringQuote } from "./price-quote.js";
 import { text, normalizeSearch } from "./util.js";
 import { blockedFetchEvidence, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "./evidence.js";
@@ -144,6 +145,9 @@ export function evidenceBadge(product) {
   if (hasPreciseStock) {
     return { value: "stock-count", label: `精确库存 ${stockCount}`, className: "is-count" };
   }
+  if (isOfficialAaitrStock(product)) {
+    return { value: "official-stock", label: "官方有货标记", className: "is-official" };
+  }
   if (isReaderSnapshot(product)) {
     return { value: "snapshot", label: "第三方快照", className: "is-snapshot" };
   }
@@ -174,7 +178,7 @@ export function stableCompare(a, b) {
 
 // Count by the normalized level, not its display label (e.g. "精确库存 3").
 export const evidenceSummaryLabels = new Map([
-  ["stock-count", "精确库存"], ["official-order", "官方订购入口"], ["snapshot", "第三方快照"],
+  ["stock-count", "精确库存"], ["official-stock", "官方有货标记"], ["official-order", "官方订购入口"], ["snapshot", "第三方快照"],
   ["unavailable", "不可订购"], ["blocked", "直连受阻"], ["error", "抓取失败"], ["unverified", "待核验"]
 ]);
 

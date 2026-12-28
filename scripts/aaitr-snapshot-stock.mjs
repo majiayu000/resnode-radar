@@ -27,3 +27,10 @@ export function statusFromSnapshotStock(label) {
   if (label.match(positive)?.[0] === label) return "available";
   return "unknown";
 }
+
+export function isOfficialAaitrStock(product) {
+  return product.adapter === "aaitr_store" && product.status === "available" &&
+    product.stockCount == null && !product.orderUrl &&
+    ["direct_http", "discovered_http", "headless_chrome"].includes(product.raw?.strategy) &&
+    product.raw.stockBasis === "plan_label" && statusFromSnapshotStock(product.raw.stockLabel) === "available";
+}
