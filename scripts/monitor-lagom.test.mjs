@@ -487,3 +487,24 @@ test("Lagom ignores links to its known catalog but retains genuine order paths",
   }
   assert.deepEqual([summary.total, summary.available, summary.unknown], [11, 6, 5]);
 });
+
+test("explicit compound Lagom fields do not replace CPU, disk, bandwidth or IP quantities", () => {
+  const rows = [
+    ["Extended first", ["CPU Model: EPYC", "Storage Type：NVMe", "Bandwidth Policy: unmetered", "IPv4: one", "IPv6: /64", "CPU: 4 vCPU", "Storage: 80 GB", "Bandwidth: 1 Gbps", "IP: 2 addresses"], "4 vCPU / 80 GB", "1 Gbps / 2 addresses"],
+    ["Extended only", ["CPU Model: EPYC", "Storage Type：NVMe", "Bandwidth Policy: unmetered", "IPv4: one", "IPv6: /64"], "", ""],
+    ["Base first", ["cpu: 2 vCPU", "Storage: 20 GB", "CPU Model: EPYC", "Storage Type：NVMe", "IP：2001:db8::1"], "2 vCPU / 20 GB", "2001:db8::1"],
+    ["Legacy", ["CPU4核", "4 GiB RAM", "硬盤：40GB", "250 Mbps bAnDwIdTh", "Monthly Transfer: 2 TB", "IP fe80::1"], "4核 / 4 GiB / 40GB", "250 Mbps / 2 TB / fe80::1"]
+  ];
+  const html = rows.map(([name, features]) => card({ name }).replace("<li>CPU: 1核</li>",
+    features.map((value) => `<li>${value}</li>`).join(""))).join("");
+  const { products } = runMonitor(html);
+  for (const [name, , hardware, bandwidth] of rows) {
+    const row = products.find((item) => item.name === name);
+    assert.deepEqual([row.hardware, row.bandwidth], [hardware, bandwidth]);
+    assert.deepEqual([row.status, row.stockCount, row.orderUrl], ["unknown", null, null]);
+  }
+  const first = products.find((item) => item.name === "Extended first");
+  assert.deepEqual([first.raw.features["CPU Model"], first.raw.features["Storage Type"],
+    first.raw.features["Bandwidth Policy"], first.raw.features.IPv4, first.raw.features.IPv6],
+  ["EPYC", "NVMe", "unmetered", "one", "/64"]);
+});
