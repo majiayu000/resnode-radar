@@ -14,10 +14,9 @@ function firstText(card, selectors, cleanText) {
   return "";
 }
 
-// A deleted amount (or its cycle) is not a current quote. Keep the original
-// card intact for identity, stock and order links; never flatten an obsolete
-// amount into the fallback display note either.
-function currentPriceCard(card) {
+// Deleted text is not evidence of a current price or stock count.
+// Keep the original card for identity and order links.
+function currentOfferCard(card) {
   if (!card.querySelector("del, s")) return card;
   const copy = card.clone();
   for (const obsolete of copy.querySelectorAll("del, s")) obsolete.remove();
@@ -204,18 +203,18 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
   const records = [];
   cards.forEach((card, index) => {
     const lines = nodeLines(card, cleanText);
-    const text = cleanText(lines.join(" "));
     const heading = firstText(card, source.nameSelector ?? defaultNameSelector, cleanText) || lines[0] || "";
     const name = nameWithoutStockCount(heading);
-    const priceCard = currentPriceCard(card);
-    const priceLines = priceCard === card ? lines : nodeLines(priceCard, cleanText);
-    const price = extractPrice(priceCard, priceLines.join(" "), cleanText);
+    const offerCard = currentOfferCard(card);
+    const offerLines = offerCard === card ? lines : nodeLines(offerCard, cleanText);
+    const offerText = cleanText(offerLines.join(" "));
+    const price = extractPrice(offerCard, offerText, cleanText);
     if (!name || !price || /购买建议|精选|ZoroCare/i.test(name)) return;
 
-    const { label: priceLabel, period } = quotedPrice(priceCard, priceLines, price, cleanText);
+    const { label: priceLabel, period } = quotedPrice(offerCard, offerLines, price, cleanText);
     const features = lagomFeatureMap(card, lines, cleanText);
     const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, absoluteUrl, cleanText);
-    const stock = stockState(text);
+    const stock = stockState(offerText);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
     // English labels are parsed case-insensitively. Fold only the display
@@ -234,7 +233,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
       specs.ip
     ].filter(Boolean).join(" / "));
     const { region, route } = locationAndRoute(source, features, lines);
-    const noteLines = priceLines
+    const noteLines = offerLines
       .filter((line) => line !== heading && line !== name && line !== price && line !== period)
       .filter((line) => !/立即购买|立即订购|在线订购|可用|起价/i.test(line))
       .filter((line) => !Object.values(features).includes(line))
