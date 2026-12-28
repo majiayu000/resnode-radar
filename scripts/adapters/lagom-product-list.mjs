@@ -38,6 +38,23 @@ function extractPrice(card, text, cleanText) {
 // next line. A monthly transfer allowance is not a price's billing period.
 const standaloneCycle = /^(?:\/\s*)?(每[月季年]|(?:半年|[月季年])(?:[缴繳付])?|monthly|quarterly|semi[- ]?annually|annually|yearly)$/i;
 
+// A second currency amount (with either a symbol or a code) is still part
+// of the observed quote. A bare upper bound is only recognized for ranges
+// when it ends the line or is followed by an existing billing-period label.
+const nextMoneyAmount = /^(?:(?:[$¥￥]|(?:CNY|USD|CAD)\b)\s*\d[\d,.]*|\d[\d,.]*\s*(?:CNY|USD|CAD|元)(?![A-Za-z]))/i;
+
+function isCompoundPrice(after) {
+  const range = after.match(/^(?:[-–—~～至到]|\bto\b)\s*(.+)$/i)?.[1];
+  if (range) {
+    if (nextMoneyAmount.test(range)) return true;
+    const remainder = range.match(/^\d[\d,.]*(.*)$/)?.[1].trim();
+    if (remainder !== undefined && (!remainder || standaloneCycle.test(remainder))) return true;
+  }
+  // An explicitly stated billing period may precede a one-time surcharge.
+  const extra = after.match(/^(.*?)\s*(?:\+|\bplus\b)\s*(.+)$/i);
+  return Boolean(extra && (!extra[1] || standaloneCycle.test(extra[1])) && nextMoneyAmount.test(extra[2]));
+}
+
 function quotedPrice(card, lines, price, cleanText) {
   const explicitCycle = cleanText(card.querySelector(".price-cycle, .cycle, .billing-cycle")?.text);
   for (const [index, line] of lines.entries()) {
@@ -48,6 +65,12 @@ function quotedPrice(card, lines, price, cleanText) {
     const before = line.slice(0, amount.index).trimEnd();
     const prefix = before.match(/(?:^|\s)(起[价價]?|starting (?:at|from)|from)\s*[:：]?$/i)?.[1];
     const after = line.slice(amount.index + amount[0].length).trim();
+    if (isCompoundPrice(after)) {
+      // Keep the complete quote, including a stated upper bound or fee.
+      // The UI intentionally does not calculate a monthly cost for this text.
+      const period = explicitCycle && !line.toLowerCase().includes(explicitCycle.toLowerCase()) ? explicitCycle : "";
+      return { label: line, period };
+    }
     const suffix = after.match(/^起(?:售)?(?=\s|\/|$)/)?.[0];
     const label = [prefix, price, suffix].filter(Boolean).join(" ");
     const rest = after.slice(suffix?.length ?? 0).trim();
