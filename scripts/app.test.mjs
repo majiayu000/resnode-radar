@@ -1054,5 +1054,21 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assertUnavailable(page);
     assert.match(page.text("[data-products]"), /HTTP 503/);
   });
+  await t.test("a plan name with an unpaired surrogate cannot hide the whole inventory", async () => {
+    const names = ["Control 🚀", "High \ud83d", "Low \ude80"];
+    const products = names.map((name, index) => ({ ...payload.products[0], id: String(index), name }));
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, summary: { total: 3, available: 3 }, products });
+    assert.equal(page.text("[data-result-count]"), "显示 3 / 3 条");
+    for (const view of ["[data-products]", "[data-mobile-products]"]) {
+      const boxes = [...page.document.querySelectorAll(view + " input[data-select]")];
+      assert.equal(boxes.length, 3);
+      const keys = boxes.map((box) => box.dataset.select);
+      assert.equal(new Set(keys).size, 3);
+      for (const name of names) {
+        assert.ok(keys.some((key) => key.split("|")[3] === encodeURIComponent(name.toWellFormed())));
+      }
+    }
+  });
   assert.equal(requests.length, 0);
 });
