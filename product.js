@@ -87,6 +87,8 @@ export function inferIpType(product) {
     product.evidence
   ]
     .filter(Boolean)
+    // "non-residential" is a qualification of this field, not positive IP evidence.
+    .map((part) => String(part).replace(/\bnon[\s\u2010\u2011-]+(?:native|residential)(?:ip(?:v[46])?)?\b/gi, ""))
     .join(" ");
 
   if (/真家宽|家庭宽带|家里云|真实家宽|真实住宅|本地住宅ISP家寬|home broadband/i.test(value)) {
@@ -95,10 +97,10 @@ export function inferIpType(product) {
   if (/双\s*ISP|雙\s*ISP|\bdual[-\s]?isp\b/i.test(value)) {
     return { value: "dual-isp", label: "双ISP", className: "is-isp" };
   }
-  if (/住宅|家宽|家寬|residential|AT&T|Frontier|T-Mobile|HiNet|HKT|HGC|HKBN|iCable|SoftBank|KDDI|Biglobe|Atlas Networks/i.test(value)) {
+  if (/住宅|家宽|家寬|\bresidential(?:ip(?:v[46])?)?\b|AT&T|Frontier|T-Mobile|HiNet|HKT|HGC|HKBN|iCable|SoftBank|KDDI|Biglobe|Atlas Networks/i.test(value)) {
     return { value: "residential", label: "住宅IP", className: "is-residential" };
   }
-  if (/原生\s*IP|native/i.test(value)) {
+  if (/原生\s*IP|\bnative(?:ip(?:v[46])?)?\b/i.test(value)) {
     return { value: "native", label: "原生IP", className: "is-native" };
   }
   return pendingIpType;
