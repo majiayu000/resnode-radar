@@ -726,6 +726,11 @@ function checkInventoryCounts({ products, summary, sourceCount }) {
   for (const row of products) {
     if (!counts.has(row?.status)) throw new Error("快照记录状态不明");
     if (typeof row.sourceId !== "string" || !row.sourceId.trim()) throw new Error("快照记录缺少来源标识");
+    // Match publication's quantity checks without requiring newer optional fields.
+    const count = row.stockCount;
+    if (count != null && (!Number.isSafeInteger(count) || count < 0)) throw new Error("快照库存数量无效");
+    if (row.status === "available" && count === 0) throw new Error("可订购记录与零库存矛盾");
+    if (row.evidenceLevel?.value === "stock-count" && !(Number.isSafeInteger(count) && count > 0)) throw new Error("精确库存证据缺少正整数数量");
     counts.set(row.status, counts.get(row.status) + 1);
     sources.add(row.sourceId);
   }
