@@ -705,7 +705,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
         available: items.filter((p) => p.status === "available").length, unavailable: items.filter((p) => p.status === "unavailable").length } });
     };
     const options = (key) => [...page.document.querySelectorAll(`[data-filter-${key}] option`)]
-      .filter((opt) => opt.getAttribute("value") !== "all").map((opt) => opt.textContent).sort();
+      .filter((opt) => opt.getAttribute("value") !== "").map((opt) => opt.textContent).sort();
     const count = (s) => assert.equal(page.text("[data-result-count]"), s);
     await load(products);
     assertCategoryState(page, "all");
@@ -742,6 +742,27 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     assert.deepEqual(options("provider"), ["Alpha (2)", "Beta (1)"], "recompute after a refresh removes the active category");
   });
 
+  await t.test("literal all provider and region names remain selectable", async () => {
+    const products = [["Plan A", "all", "North"], ["Plan B", "Blue", "all"], ["Plan C", "Blue", "West"]]
+      .map(([name, provider, region]) => ({ ...payload.products[0], id: name, name, provider, region }));
+    page.click("[data-refresh]");
+    await settle("success", { ...payload, products, summary: { ...payload.summary, total: 3, available: 3 } });
+    page.click("[data-filter-reset]");
+    for (const [key, expected] of [["provider", "Plan A"], ["region", "Plan B"]]) {
+      const selector = `[data-filter-${key}]`;
+      const options = page.document.querySelectorAll(`${selector} option`);
+      assert.equal(options[0].getAttribute("value"), "");
+      assert.deepEqual(options.filter((o) => o.getAttribute("value") === "all").map((o) => o.textContent), ["all (1)"]);
+      page.change(selector, "all");
+      assert.equal(page.submitFrom("[data-search]"), true);
+      assert.equal(page.text("[data-result-count]"), "显示 1 / 3 条");
+      assert.deepEqual(page.document.querySelectorAll("[data-products] .prov-sub").map((n) => n.textContent), [expected]);
+      page.click("[data-filter-reset]");
+      assert.equal(page.document.querySelector(selector).value, "");
+      assert.equal(page.text("[data-result-count]"), "显示 3 / 3 条");
+    }
+  });
+
   await t.test("a failed reload does not widen dropdown filters when the inventory returns", async () => {
     const first = { ...payload.products[0], id: "first", sourceId: "vendor-a", provider: "Vendor A", region: "East", priceValue: 5 };
     const second = { ...payload.products[0], id: "second", sourceId: "vendor-b", provider: "Vendor B", region: "West", priceValue: 20, status: "unknown", stockCount: null, orderUrl: null };
@@ -771,7 +792,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
 
     // A successful snapshot, unlike an HTTP failure, can remove options.
     await reload("success", { ...payload, summary: { ...payload.summary, available: 0, unknown: 1 }, products: [second] });
-    for (const key of Object.keys(choices)) assert.equal(page.document.querySelector(`[data-filter-${key}]`).value, "all", key);
+    for (const key of Object.keys(choices)) assert.equal(page.document.querySelector(`[data-filter-${key}]`).value, "", key);
     assert.equal(page.text("[data-result-count]"), "显示 1 / 1 条");
     assert.match(page.text("[data-products]"), /Vendor B/);
   });

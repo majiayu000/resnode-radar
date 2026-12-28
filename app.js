@@ -542,9 +542,9 @@ function countedOptions(list, valueGetter, labelGetter = valueGetter, retained) 
 function populateSelect(selector, allLabel, options, currentValue) {
   document.querySelectorAll(selector).forEach((select) => {
     if (!(select instanceof HTMLSelectElement)) return;
-    const previous = options.some((option) => option.value === currentValue) ? currentValue : "all";
+    const previous = options.some((option) => option.value === currentValue) ? currentValue : "";
     select.innerHTML = [
-      `<option value="all">${escapeHtml(allLabel)}</option>`,
+      `<option value="">${escapeHtml(allLabel)}</option>`,
       ...options.map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(`${option.label} (${option.count})`)}</option>`)
     ].join("");
     select.value = previous;
@@ -567,10 +567,10 @@ function hydrateFilterOptions() {
   // facet. A failed load or a temporarily empty intersection must not clear one.
   const retained = new Map();
   for (const { key } of filterMenus) {
-    if (state.filters[key] === "all") continue;
+    if (state.filters[key] === "") continue;
     const selected = state.products.find((product) => facetValue[key](product) === state.filters[key]);
     if (selected) retained.set(key, selected);
-    else if (state.payload) state.filters[key] = "all";
+    else if (state.payload) state.filters[key] = "";
   }
   for (const { key, attribute = key, label, optionLabel, rank } of filterMenus) {
     const options = countedOptions(filteredProducts(key), facetValue[key], optionLabel, retained.get(key));
@@ -604,11 +604,11 @@ function syncFilterControls() {
 
 function resetFilters() {
   state.filters.search = "";
-  state.filters.region = "all";
-  state.filters.provider = "all";
-  state.filters.ipType = "all";
-  state.filters.status = "all";
-  state.filters.price = "all";
+  state.filters.region = "";
+  state.filters.provider = "";
+  state.filters.ipType = "";
+  state.filters.status = "";
+  state.filters.price = "";
   syncFilterControls();
   renderFilteredInventory(true);
 }
