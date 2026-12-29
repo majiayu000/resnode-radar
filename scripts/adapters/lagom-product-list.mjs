@@ -5,7 +5,10 @@ import { isDisabledOrderLink } from "./whmcs-checkout.mjs";
 
 const defaultCardSelector = ".product, .package";
 const defaultNameSelector = ".package-title, .product-title, h3, h4";
-const pricePattern = new RegExp(String.raw`[$¥￥€£]\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*(?:(?:${currencies})(?![A-Za-z])|元)?|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元`, "i");
+const invoiceNumber = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
+// Accept an explicit ISO unit before or after a complete amount, not a SKU suffix.
+const isoPrice = String.raw`(?<![\w.,+-])(?:(?:${currencies})\s*${invoiceNumber}(?:\s*(?:${currencies}|元))?|${invoiceNumber}\s*(?:${currencies}))(?![\w.,])`;
+const pricePattern = new RegExp(String.raw`[$¥￥€£]\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*(?:(?:${currencies})(?![A-Za-z])|元)?|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元|${isoPrice}`, "i");
 const stockPattern = /([+-]?[\d.][\d.,，]*)\s*可用|Sold Out|Out of Stock|缺货中|缺货|售罄|已售罄/gi;
 
 function firstText(card, selectors, cleanText) {
