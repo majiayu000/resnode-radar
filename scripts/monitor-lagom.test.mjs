@@ -639,3 +639,26 @@ test("non-web and malformed order links do not hide or qualify Lagom plans", () 
     assert.deepEqual([row?.status, row?.stockCount, row?.orderUrl, row?.evidenceLevel.value], [status, count, url, badge], name);
   }
 });
+
+test("Lagom keeps ISO-only invoice amounts and their comparison basis", () => {
+  const cases = [
+    ["Prefix", "CAD 24.00", "", "CAD 24.00/Quarterly", 24, "CAD"],
+    ["Suffix", "24.00 EUR", "", "24.00 EUR/Quarterly", 24, "EUR"],
+    ["Free", "0 SGD", "", "0 SGD/Quarterly", 0, "SGD"],
+    ["Grouped", "JPY 1,200", "2 可用", "JPY 1,200/Quarterly", 1200, "JPY"],
+    ["Range", "USD 12 – USD 24", "", "USD 12 – USD 24/Quarterly", 12, null],
+    ["Fee", "12 EUR + 5 EUR setup fee", "", "12 EUR + 5 EUR setup fee/Quarterly", 12, null],
+    ["Conflict", "USD 6 EUR", "", "USD 6 EUR/Quarterly", 6, null],
+    ["Identifier", "SKU12 USD", "2 可用", null, null, null],
+    ["Unknown unit", "12 USDT", "2 可用", null, null, null],
+    ["Bad grouping", "12,34 CAD", "2 可用", null, null, null]
+  ];
+  const { products } = runMonitor(cases.map(([name, quote, stock]) =>
+    card({ name, stock }).replace("$10.00 USD", quote).replace("月繳", "Quarterly")).join(""));
+  assert.equal(products.length, cases.length);
+  for (const [name, , , price, value, group] of cases) {
+    const row = products.find((p) => p.name === name);
+    assert.deepEqual([row.price, row.priceValue, recurringQuote(row, row.priceValue)?.group ?? null],
+      [price, value, group], name);
+  }
+});
