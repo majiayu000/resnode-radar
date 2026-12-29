@@ -1,6 +1,6 @@
 // Match a single quoted charge, including its recurring term. Don't turn a
 // starting price, a trial, a setup fee or a guessed cycle into a monthly cost.
-const currencies = "USD|CAD|CNY|HKD|TWD|AUD|NZD|SGD|EUR|GBP|JPY";
+export const currencies = "USD|CAD|CNY|HKD|TWD|AUD|NZD|SGD|EUR|GBP|JPY";
 const amount = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?";
 const quotePattern = new RegExp(
   `^(?:(${currencies}|[$¥€£])\\s*)?(${amount})\\s*(${currencies}|元)?(?:\\s*\\/\\s*|\\s+)([^/]+)$`, "i"
