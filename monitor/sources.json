@@ -240,7 +240,7 @@
     "adapter": "whmcs_group",
     "url": "https://lisahost.com/cart.php?gid=36",
     "regionHint": "台湾",
-    "routeHint": "原生 IP 大带宽 VPS"
+    "routeHint": "原生 IP 大带宽"
   },
   {
     "id": "zlidc-globe-dual-isp-seo",
