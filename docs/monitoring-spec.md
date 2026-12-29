@@ -100,7 +100,7 @@ Attempt order:
 2. Direct HTTP on configured fallbacks: language variants and common `cart.php?gid=` paths.
 3. Discovery fetches for `sitemap.xml` and `robots.txt`; discovered AaITR store/cart URLs are tried if present.
 4. Optional headless Chrome `--dump-dom` probe for the first configured product URLs.
-5. Third-party Reader snapshot for configured public AaITR pages when official direct fetch remains blocked.
+5. If the official catalog attempts yield no parseable products and Reader is enabled, try the configured Reader snapshots. A transport error or an unparseable response can reach this step without a recorded block.
 
 If any attempt returns parseable WHMCS product DOM, parse:
 
@@ -110,9 +110,9 @@ If any attempt returns parseable WHMCS product DOM, parse:
 - order URL from `cart.php?a=add`
 - configuration fields from `key: value` lines
 
-If direct/chrome attempts only return challenge pages but Reader snapshot succeeds, output AaITR product rows with evidence `reader_snapshot` and labels such as `快照: 库存充足`. Reader snapshot data is not treated as first-party official API data and must not claim precise price or order-link data unless the snapshot contains those fields.
+A Reader row records its source in `raw.strategy` (`reader_snapshot`); `evidence` is descriptive text. Read `raw.attempts` to see why the official catalog yielded no products. A positive plan heading has `evidenceLevel.value: "snapshot"`; a sold-out heading has `"unavailable"`. Both retain the `third-party-snapshot` risk tag. Both leave `stockCount` and `orderUrl` null, even if the snapshot contains a link. Use `sourceUrl` to verify the plan in the provider catalog.
 
-If every attempt fails, output one `blocked` record with `raw.attempts`. Search engine snippets can help discover candidate URLs, but must not be used as stock truth.
+If no attempt yields products, emit one terminal row with `raw.attempts`. Use `blocked` only when an official catalog attempt recorded an anti-bot challenge. Otherwise use `error` (for example, transport failure, HTTP error, or an unparseable catalog). A challenge on a discovery endpoint or third-party Reader alone does not establish an official catalog block. Search engine snippets can help discover candidate URLs, but must not be used as stock truth.
 
 ## Evidence And Risk Contract
 
