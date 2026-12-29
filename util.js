@@ -75,9 +75,14 @@ export function setHidden(selector, hidden) {
 
 export function countUp(el, target) {
   if (!el) return;
+  const to = Number(target) || 0;
+  if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    countAnimations.delete(el);
+    el.textContent = String(to);
+    return;
+  }
   const animation = {};
   countAnimations.set(el, animation);
-  const to = Number(target) || 0;
   const duration = 650;
   const start = performance.now();
   function step(now) {
