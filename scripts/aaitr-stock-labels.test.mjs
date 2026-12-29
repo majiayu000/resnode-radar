@@ -8,6 +8,8 @@ for (const [label, expected] of [
   ["没有货", "unavailable"], ["沒有貨", "unavailable"],
   ["无货", "unavailable"], ["無貨", "unavailable"],
   ["缺货", "unavailable"], ["缺貨", "unavailable"],
+  ["Not yet in stock", "unavailable"], ["Not yet back in stock", "unavailable"],
+  ["Not in stock yet", "unavailable"], ["Not back in stock", "unavailable"],
   ["有货", "available"], ["有貨", "available"], ["In Stock", "available"],
 ]) {
   test(`AaITR preserves the plan name and full stock label: ${label}`, () => {
