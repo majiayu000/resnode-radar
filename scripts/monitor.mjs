@@ -678,7 +678,11 @@ function parseAaitrReaderSnapshot(source, fetchResult, sourcePageUrl, attempt) {
   let current = null;
   for (const line of lines) {
     const header = matchSnapshotHeading(line);
-    if (header && !/^点我查看|^需要实名认证|^静态IP/i.test(line)) {
+    // A labeled add-on fact is plan body text, not another product heading.
+    // Bare plan names such as "Extra volumes Sold Out" remain valid headings.
+    const addonFact = header && /(?:\s(?:are|is)|[:：])$/i.test(header[1]) &&
+      isAaitrAddonStockLine(line, current?.name);
+    if (header && !addonFact && !/^点我查看|^需要实名认证|^静态IP/i.test(line)) {
       if (current) blocks.push(current);
       current = {
         name: stripStockWords(header[1]),
