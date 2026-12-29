@@ -78,3 +78,23 @@ test("a reader with an open file sees one complete generation through a valid re
   }
   assert.deepEqual(readdirSync(join(cwd, "data")), ["products.json"]);
 });
+
+test("a failed final rename cleans the staged snapshot and permits a later refresh", (t) => {
+  const { cwd, destination, run } = setup(t);
+  // A nonempty directory is an obstruction even when the process runs as root.
+  mkdirSync(destination, { recursive: true });
+  const marker = join(destination, "keep");
+  writeFileSync(marker, "untouched");
+  const failed = run(["Replacement"]);
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /\bsyscall:\s*['"]rename['"]/, failed.stderr);
+  assert.doesNotMatch(failed.stdout, /Wrote data\/products\.json/);
+  assert.equal(readFileSync(marker, "utf8"), "untouched");
+  assert.deepEqual(readdirSync(join(cwd, "data")), ["products.json"]);
+
+  rmSync(destination, { recursive: true });
+  const retried = run(["Replacement"]);
+  assert.equal(retried.status, 0, retried.stderr);
+  assert.equal(JSON.parse(readFileSync(destination, "utf8")).products[0].name, "Replacement");
+  assert.deepEqual(readdirSync(join(cwd, "data")), ["products.json"]);
+});
