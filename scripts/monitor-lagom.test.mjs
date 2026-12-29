@@ -472,6 +472,12 @@ test("Lagom keeps live ranges and additional charges out of fixed monthly quotes
     ["Inline range", '<div class="price-amount">$12 USD to $120 USD / Annually</div>', "$12 USD to $120 USD / Annually", 12, null],
     ["Extra fee", '<div class="price-amount">$12 USD + $60 USD setup fee</div><div class="price-cycle">Annually</div>', "$12 USD + $60 USD setup fee/Annually", 12, null],
     ["Fee after cycle", '<div class="price-amount">$12 USD / Annually + 60 USD setup fee</div><div class="price-cycle">Annually</div>', "$12 USD / Annually + 60 USD setup fee", 12, null],
+    ["Fee after singular cycle", '<div class="price-amount">$12 USD / month + 60 USD setup fee</div><div class="price-cycle">month</div>', "$12 USD / month + 60 USD setup fee", 12, null],
+    ["Range with singular cycle", '<div class="price-amount">$12 USD – 24 / quarter</div><div class="price-cycle">quarter</div>', "$12 USD – 24 / quarter", 12, null],
+    ["Inline year", '<div class="price-amount">$12 USD / year</div>', "$12 USD/year", 12, 1],
+    ["Inline quarter", '<div class="price-amount">$12 USD / 季度</div>', "$12 USD/季度", 12, 4],
+    ["Inline half year", '<div class="price-amount">$12 USD / 每半年</div>', "$12 USD/每半年", 12, 2],
+    ["Transfer allowance", '<div class="price-amount">$12 USD / monthly transfer</div>', "$12 USD", 12, null],
     ["Starting", '<div class="price-amount">Starting at $12 USD</div><div class="price-cycle">Annually</div>', "Starting at $12 USD/Annually", 12, null],
     ["Discount", '<div class="price"><del>$120 USD</del><ins>$12 USD / Annually</ins></div>', "$12 USD/Annually", 12, 1],
     ["Regular grouped", '<div class="price-amount">$1,200.00 USD</div><div class="price-cycle">Annually</div>', "$1,200.00 USD/Annually", 1200, 100],
@@ -637,5 +643,28 @@ test("non-web and malformed order links do not hide or qualify Lagom plans", () 
   for (const [name, , , status, count, url, badge] of cases) {
     const row = products.find((item) => item.name === name);
     assert.deepEqual([row?.status, row?.stockCount, row?.orderUrl, row?.evidenceLevel.value], [status, count, url, badge], name);
+  }
+});
+
+test("Lagom keeps ISO-only invoice amounts and their comparison basis", () => {
+  const cases = [
+    ["Prefix", "CAD 24.00", "", "CAD 24.00/Quarterly", 24, "CAD"],
+    ["Suffix", "24.00 EUR", "", "24.00 EUR/Quarterly", 24, "EUR"],
+    ["Free", "0 SGD", "", "0 SGD/Quarterly", 0, "SGD"],
+    ["Grouped", "JPY 1,200", "2 可用", "JPY 1,200/Quarterly", 1200, "JPY"],
+    ["Range", "USD 12 – USD 24", "", "USD 12 – USD 24/Quarterly", 12, null],
+    ["Fee", "12 EUR + 5 EUR setup fee", "", "12 EUR + 5 EUR setup fee/Quarterly", 12, null],
+    ["Conflict", "USD 6 EUR", "", "USD 6 EUR/Quarterly", 6, null],
+    ["Identifier", "SKU12 USD", "2 可用", null, null, null],
+    ["Unknown unit", "12 USDT", "2 可用", null, null, null],
+    ["Bad grouping", "12,34 CAD", "2 可用", null, null, null]
+  ];
+  const { products } = runMonitor(cases.map(([name, quote, stock]) =>
+    card({ name, stock }).replace("$10.00 USD", quote).replace("月繳", "Quarterly")).join(""));
+  assert.equal(products.length, cases.length);
+  for (const [name, , , price, value, group] of cases) {
+    const row = products.find((p) => p.name === name);
+    assert.deepEqual([row.price, row.priceValue, recurringQuote(row, row.priceValue)?.group ?? null],
+      [price, value, group], name);
   }
 });
