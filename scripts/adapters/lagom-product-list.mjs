@@ -19,7 +19,7 @@ function firstText(card, selectors, cleanText) {
   return "";
 }
 
-// Deleted text is not evidence of a current price or stock count.
+// Deleted text is not evidence of current pricing, stock, specifications or routing.
 // Keep the original card for identity and order links.
 function currentOfferCard(card) {
   if (!card.querySelector("del, s")) return card;
@@ -195,7 +195,7 @@ function planLinks(card, baseUrl, sourceUrl, cleanText) {
 function recordId(source, name, identityUrl, index) {
   const url = identityUrl ? new URL(identityUrl) : null;
   const path = url?.searchParams.get("rp") ?? url?.pathname;
-  const orderSlug = path?.match(/\/store\/[^/]+\/([^/]+)\/?$/i)?.[1];
+  const orderSlug = path?.match(/\/store\/([^/]+\/[^/]+)\/?$/i)?.[1];
   if (orderSlug) return `${source.id}:store:${orderSlug}`;
   const pid = url?.searchParams.get("pid");
   if (pid) return `${source.id}:pid:${pid}`;
@@ -227,7 +227,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
     const { label: priceLabel, period } = price
       ? quotedPrice(offerCard, offerLines, price, cleanText)
       : { label: null, period: "" };
-    const features = lagomFeatureMap(card, lines, cleanText);
+    const features = lagomFeatureMap(offerCard, offerLines, cleanText);
     const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, cleanText);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
@@ -246,7 +246,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
       specs["流量"] ?? specs["monthly transfer"],
       specs.ip
     ].filter(Boolean).join(" / "));
-    const { region, route } = locationAndRoute(source, features, lines);
+    const { region, route } = locationAndRoute(source, features, offerLines);
     const noteLines = offerLines
       .filter((line) => line !== heading && line !== name && line !== price && line !== period)
       .filter((line) => !/立即购买|立即订购|在线订购|可用|起价/i.test(line))
@@ -284,14 +284,18 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
   });
 
   if (records.length === 0) throw new Error("Lagom product cards found but no priced or stock-backed products");
-  // Only colliding name fallbacks need positions; ':' cannot occur in a name slug.
-  const fallbackCounts = new Map();
-  for (const record of records) {
-    if (!record.id.startsWith(`${source.id}-`)) continue;
-    fallbackCounts.set(record.id, (fallbackCounts.get(record.id) ?? 0) + 1);
+  // Preserve short IDs for unique slugs; keep group/slug when groups collide.
+  const storePrefix = `${source.id}:store:`;
+  const shortId = (id) => id.startsWith(storePrefix) ? storePrefix + id.slice(id.lastIndexOf("/") + 1) : id;
+  const counts = new Map();
+  for (const { id } of records) {
+    const key = shortId(id);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   for (const record of records) {
-    if (fallbackCounts.get(record.id) > 1) record.id += `:${record.raw.sourceCardIndex + 1}`;
+    const key = shortId(record.id);
+    if (counts.get(key) === 1) record.id = key;
+    else if (record.id.startsWith(`${source.id}-`)) record.id += `:${record.raw.sourceCardIndex + 1}`;
   }
   return records;
 }

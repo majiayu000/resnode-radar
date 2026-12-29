@@ -668,3 +668,38 @@ test("Lagom keeps ISO-only invoice amounts and their comparison basis", () => {
       [price, value, group], name);
   }
 });
+
+test("crossed-out Lagom specifications and routes are not current plan facts", () => {
+  const html = `<div class="product"><h3>Changed plan</h3><div class="price">$12 USD / Monthly</div>
+    <ul><li><del>CPU: 8 cores</del></li><li>CPU: 2 cores</li>
+    <li><s>RAM: 32 GB</s></li><li>RAM: 4 GB</li>
+    <li>Bandwidth: <del>10 Gbps</del><ins>1 Gbps</ins></li>
+    <li><s>线路: retired route</s></li><li>线路: live route</li></ul>
+    <a href="/store/group/live">Order</a></div>
+    <div class="product"><h3>Fallback plan</h3><div class="price">$5 USD / Monthly</div>
+    <p><del>NTT archived path</del></p><p>GTT current path</p></div>`;
+  const { products } = runMonitor(html);
+  const changed = products.find((product) => product.name === "Changed plan");
+  assert.equal(changed.hardware, "2 cores / 4 GB");
+  assert.equal(changed.bandwidth, "1 Gbps");
+  assert.equal(changed.route, "live route");
+  assert.equal(changed.raw.features.CPU, "2 cores");
+  assert.equal(changed.orderUrl, new URL("/store/group/live", sourceUrl).href);
+  assert.equal(products.find((product) => product.name === "Fallback plan").route, "GTT current path");
+});
+
+test("same store slug in different groups preserves each plan", () => {
+  const url = "https://fixture.invalid/catalog";
+  const read = (plans) => runMonitor(plans.map(card).join(""), {
+    id: "fixture", provider: "Synthetic", url, finalUrl: url
+  }).products;
+  const plans = [
+    { name: "East", href: "/store/east/basic" },
+    { name: "West", href: "/index.php?rp=%2Fstore%2Fwest%2Fbasic%2F" },
+    { name: "Other", href: "/store/east/pro" }
+  ];
+  const expected = { East: "fixture:store:east/basic", West: "fixture:store:west/basic", Other: "fixture:store:pro" };
+  for (const rows of [read(plans), read(plans.toReversed())]) {
+    assert.deepEqual(Object.fromEntries(rows.map((row) => [row.name, row.id])), expected);
+  }
+});
