@@ -1,10 +1,14 @@
 import { parse } from "node-html-parser";
+import { currencies } from "../../price-quote.js";
 import { parseWebOrderUrl } from "../../evidence.js";
 import { isDisabledOrderLink } from "./whmcs-checkout.mjs";
 
 const defaultCardSelector = ".product, .package";
 const defaultNameSelector = ".package-title, .product-title, h3, h4";
-const pricePattern = /(?:¥|￥|\$)\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*(?:CNY|USD|CAD|元)?|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元/i;
+const invoiceNumber = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
+// Accept an explicit ISO unit before or after a complete amount, not a SKU suffix.
+const isoPrice = String.raw`(?<![\w.,+-])(?:(?:${currencies})\s*${invoiceNumber}(?:\s*(?:${currencies}|元))?|${invoiceNumber}\s*(?:${currencies}))(?![\w.,])`;
+const pricePattern = new RegExp(String.raw`[$¥￥€£]\s*[0-9][0-9,.]*(?:\.[0-9]+)?\s*(?:(?:${currencies})(?![A-Za-z])|元)?|[0-9][0-9,.]*(?:\.[0-9]+)?\s*元|${isoPrice}`, "i");
 const stockPattern = /([+-]?[\d.][\d.,，]*)\s*可用|Sold Out|Out of Stock|缺货中|缺货|售罄|已售罄/gi;
 
 function firstText(card, selectors, cleanText) {
@@ -15,7 +19,7 @@ function firstText(card, selectors, cleanText) {
   return "";
 }
 
-// Deleted text is not evidence of a current price or stock count.
+// Deleted text is not evidence of current pricing, stock, specifications or routing.
 // Keep the original card for identity and order links.
 function currentOfferCard(card) {
   if (!card.querySelector("del, s")) return card;
@@ -36,12 +40,12 @@ function extractPrice(card, text, cleanText) {
 
 // In unstructured cards the cycle can follow the amount inline or occupy the
 // next line. A monthly transfer allowance is not a price's billing period.
-const standaloneCycle = /^(?:\/\s*)?(每[月季年]|(?:半年|[月季年])(?:[缴繳付])?|monthly|quarterly|semi[- ]?annually|annually|yearly)$/i;
+const standaloneCycle = /^(?:\/\s*)?(每(?:半年|[月季年])|季度|(?:半年|[月季年])(?:[缴繳付])?|month(?:ly)?|quarter(?:ly)?|semi[- ]?annually|annual(?:ly)?|year(?:ly)?)$/i;
 
 // A second currency amount (with either a symbol or a code) is still part
 // of the observed quote. A bare upper bound is only recognized for ranges
 // when it ends the line or is followed by an existing billing-period label.
-const nextMoneyAmount = /^(?:(?:[$¥￥]|(?:CNY|USD|CAD)\b)\s*\d[\d,.]*|\d[\d,.]*\s*(?:CNY|USD|CAD|元)(?![A-Za-z]))/i;
+const nextMoneyAmount = new RegExp(String.raw`^(?:(?:[$¥￥€£]|(?:${currencies})\b)\s*\d[\d,.]*|\d[\d,.]*\s*(?:${currencies}|元)(?![A-Za-z]))`, "i");
 
 function isCompoundPrice(after) {
   const range = after.match(/^(?:[-–—~～至到]|\bto\b)\s*(.+)$/i)?.[1];
@@ -191,7 +195,7 @@ function planLinks(card, baseUrl, sourceUrl, cleanText) {
 function recordId(source, name, identityUrl, index) {
   const url = identityUrl ? new URL(identityUrl) : null;
   const path = url?.searchParams.get("rp") ?? url?.pathname;
-  const orderSlug = path?.match(/\/store\/[^/]+\/([^/]+)\/?$/i)?.[1];
+  const orderSlug = path?.match(/\/store\/([^/]+\/[^/]+)\/?$/i)?.[1];
   if (orderSlug) return `${source.id}:store:${orderSlug}`;
   const pid = url?.searchParams.get("pid");
   if (pid) return `${source.id}:pid:${pid}`;
@@ -223,7 +227,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
     const { label: priceLabel, period } = price
       ? quotedPrice(offerCard, offerLines, price, cleanText)
       : { label: null, period: "" };
-    const features = lagomFeatureMap(card, lines, cleanText);
+    const features = lagomFeatureMap(offerCard, offerLines, cleanText);
     const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, cleanText);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
@@ -242,7 +246,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
       specs["流量"] ?? specs["monthly transfer"],
       specs.ip
     ].filter(Boolean).join(" / "));
-    const { region, route } = locationAndRoute(source, features, lines);
+    const { region, route } = locationAndRoute(source, features, offerLines);
     const noteLines = offerLines
       .filter((line) => line !== heading && line !== name && line !== price && line !== period)
       .filter((line) => !/立即购买|立即订购|在线订购|可用|起价/i.test(line))
@@ -280,14 +284,18 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
   });
 
   if (records.length === 0) throw new Error("Lagom product cards found but no priced or stock-backed products");
-  // Only colliding name fallbacks need positions; ':' cannot occur in a name slug.
-  const fallbackCounts = new Map();
-  for (const record of records) {
-    if (!record.id.startsWith(`${source.id}-`)) continue;
-    fallbackCounts.set(record.id, (fallbackCounts.get(record.id) ?? 0) + 1);
+  // Preserve short IDs for unique slugs; keep group/slug when groups collide.
+  const storePrefix = `${source.id}:store:`;
+  const shortId = (id) => id.startsWith(storePrefix) ? storePrefix + id.slice(id.lastIndexOf("/") + 1) : id;
+  const counts = new Map();
+  for (const { id } of records) {
+    const key = shortId(id);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   for (const record of records) {
-    if (fallbackCounts.get(record.id) > 1) record.id += `:${record.raw.sourceCardIndex + 1}`;
+    const key = shortId(record.id);
+    if (counts.get(key) === 1) record.id = key;
+    else if (record.id.startsWith(`${source.id}-`)) record.id += `:${record.raw.sourceCardIndex + 1}`;
   }
   return records;
 }
