@@ -515,6 +515,10 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
         status, orderUrl, sourceUrl, label: "查看源", href: sourceUrl
       })),
       { status: "available", stockCount: 3, sourceUrl, label: "查看源", href: sourceUrl },
+      ...["#", "/cart.php?pid=7", "https://", "ftp://example.invalid/cart"].map((orderUrl) => ({
+        status: "available", stockCount: 3, orderUrl, sourceUrl, label: "查看源", href: sourceUrl
+      })),
+      { status: "available", stockCount: 3, orderUrl: "/cart", finalUrl, label: "查看源", href: finalUrl },
       { status: "unknown", orderUrl, finalUrl, label: "查看源", href: finalUrl }
     ];
     for (const { label, href, ...fields } of cases) {

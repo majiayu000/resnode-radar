@@ -1,4 +1,4 @@
-import { hasBlockedCatalogFallback } from "./evidence.js";
+import { hasBlockedCatalogFallback, parseWebOrderUrl } from "./evidence.js";
 import { state } from "./state.js";
 import { setText, setHidden, countUp, refreshClock, debounce, formatDateTime, formatRelativeAge, timestampAgeMs, text, escapeHtml, safeUrl } from "./util.js";
 import { statusLabels, categoryNames, ipTypeCategories, ipTypeOrder, priceBands, evidenceSummaryLabels, statusClass, statusRank, normalizeProduct, numericStockCount, hasAvailabilityBasis } from "./product.js";
@@ -53,8 +53,9 @@ function renderRiskTags(product) {
 }
 
 function productAction(product) {
-  if (product.status === "available" && product.orderUrl) {
-    return { href: safeUrl(product.orderUrl), text: "直达购买", soft: false };
+  const checkout = product.status === "available" ? parseWebOrderUrl(product.orderUrl) : null;
+  if (checkout) {
+    return { href: checkout.href, text: "直达购买", soft: false };
   }
   return { href: safeUrl(product.sourceUrl || product.finalUrl), text: "查看源", soft: true };
 }
