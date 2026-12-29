@@ -192,6 +192,17 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
   }
   await settle("success");
   await t.test("success recovers product rows and summaries", assertSuccess);
+  await t.test("only measured nonempty distribution categories can switch the inventory view", () => {
+    for (const row of page.document.querySelectorAll("[data-ip-dist] .dist-row")) {
+      const empty = row.dataset.category !== "pending";
+      assert.equal(row.hasAttribute("disabled"), empty, row.dataset.category);
+      assert.equal(row.querySelector(".dist-pct").textContent, empty ? "0.0%" : "100.0%");
+    }
+    page.click('[data-ip-dist] [data-category="pending"]');
+    assertCategoryState(page, "pending");
+    assert.equal(page.text("[data-result-count]"), "显示 1 / 1 条");
+    page.click('.cat[data-category="all"]');
+  });
   for (const [name, products, total] of [
     ["missing product list", undefined, 1],
     ["non-array product list", {}, 1],
