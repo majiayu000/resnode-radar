@@ -254,7 +254,23 @@ function restoreLegacyLisaHostSpecs(product) {
   return bandwidth === product.bandwidth ? product : { ...product, bandwidth };
 }
 
+// Early ZLIDC snapshots copied one catalog-wide warning onto every plan.
+// Keep a manual-confirm tag when a separate plan field supports it.
+function restoreLegacyZlidcNote(product) {
+  if (product.provider !== "ZLIDC" || product.adapter !== "zlidc_product_wrap" ||
+      product.status === "error" || product.status === "blocked" ||
+      product.note !== "ZLIDC SEO/ISP product page; stock may require support confirmation for pre-order products") return product;
+  const fields = [product.name, product.evidence, product.hardware, product.bandwidth, product.route,
+    ...Object.entries(product.raw?.features ?? {}).flat()];
+  const hasPlanWarning = fields.some((value) => typeof value === "string" &&
+    /预售|pre[-\s]?order|support confirmation|客服确认|人工确认/i.test(value));
+  return { ...product, note: "ZLIDC SEO/ISP product page",
+    riskTags: !hasPlanWarning && Array.isArray(product.riskTags)
+      ? product.riskTags.filter((tag) => tag?.value !== "manual-confirm") : product.riskTags };
+}
+
 export function normalizeProduct(product, index) {
+  product = restoreLegacyZlidcNote(product);
   product = restoreLegacyLisaHostSpecs(product);
   // Historical WHMCS rows predate the monitor's explicit refund warning.
   const refund = product.raw?.features?.["退款"];
