@@ -669,6 +669,31 @@ test("Lagom keeps ISO-only invoice amounts and their comparison basis", () => {
   }
 });
 
+test("retired Lagom checkout links cannot make a plan orderable or identify its replacement", () => {
+  const url = "https://fixture.invalid/catalog";
+  const link = (path, attrs = "") => `<a ${attrs} href="/store/group/${path}">Order</a>`;
+  const cases = [
+    ["Deleted", "<del>" + link("old-a") + "</del>", "", "unknown", null, "fixture-deleted", "unverified"],
+    ["Replaced", "<s>" + link("old-b") + "</s><ins>" + link("new-b") + "</ins>", "", "available", "new-b", "fixture:store:new-b", "official-order"],
+    ["Counted", "<del><b>" + link("old-c") + "</b></del>", "3 可用", "available", null, "fixture-counted", "stock-count"],
+    ["Live", link("live"), "", "available", "live", "fixture:store:live", "official-order"],
+    ["Disabled", link("disabled", "disabled"), "", "unknown", null, "fixture:store:disabled", "unverified"],
+    ["With stock", link("stock"), "5 可用", "available", "stock", "fixture:store:stock", "stock-count"],
+    ["Old second", link("new-d") + "<del>" + link("old-d") + "</del>", "", "available", "new-d", "fixture:store:new-d", "official-order"],
+    ["None", "", "", "unknown", null, "fixture-none", "unverified"]
+  ];
+  const html = cases.map(([name, links, stock]) =>
+    card({ name, stock }).replace(/<\/div>\s*$/, links + "</div>")).join("");
+  const { products, summary } = runMonitor(html, { id: "fixture", provider: "Fixture", url, finalUrl: url });
+  assert.equal(summary.total, cases.length);
+  assert.equal(summary.available, 5);
+  for (const [name, , , status, slug, id, badge] of cases) {
+    const row = products.find((item) => item.name === name);
+    assert.deepEqual([row?.status, row?.orderUrl, row?.id, row?.evidenceLevel.value],
+      [status, slug && new URL("/store/group/" + slug, url).href, id, badge], name);
+  }
+});
+
 test("crossed-out Lagom specifications and routes are not current plan facts", () => {
   const html = `<div class="product"><h3>Changed plan</h3><div class="price">$12 USD / Monthly</div>
     <ul><li><del>CPU: 8 cores</del></li><li>CPU: 2 cores</li>

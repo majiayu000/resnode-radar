@@ -20,7 +20,7 @@ function firstText(card, selectors, cleanText) {
 }
 
 // Deleted text is not evidence of current pricing, stock, specifications or routing.
-// Keep the original card for identity and order links.
+// Keep the original card so checkout can inspect the actual link ancestors.
 function currentOfferCard(card) {
   if (!card.querySelector("del, s")) return card;
   const copy = card.clone();
@@ -170,6 +170,8 @@ function planLinks(card, baseUrl, sourceUrl, cleanText) {
   let disabledUrl = null;
   const links = card.querySelectorAll("a");
   for (const link of links) {
+    // Deleted checkout links are retired, not even fallback plan identities.
+    if (link.closest("del") || link.closest("s")) continue;
     const text = cleanText(link.text);
     const href = link.getAttribute("href");
     if (!href || href === "#") continue;
