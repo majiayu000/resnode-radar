@@ -19,7 +19,7 @@ function firstText(card, selectors, cleanText) {
   return "";
 }
 
-// Deleted text is not evidence of a current price or stock count.
+// Deleted text is not evidence of current pricing, stock, specifications or routing.
 // Keep the original card for identity and order links.
 function currentOfferCard(card) {
   if (!card.querySelector("del, s")) return card;
@@ -40,7 +40,7 @@ function extractPrice(card, text, cleanText) {
 
 // In unstructured cards the cycle can follow the amount inline or occupy the
 // next line. A monthly transfer allowance is not a price's billing period.
-const standaloneCycle = /^(?:\/\s*)?(每[月季年]|(?:半年|[月季年])(?:[缴繳付])?|monthly|quarterly|semi[- ]?annually|annually|yearly)$/i;
+const standaloneCycle = /^(?:\/\s*)?(每(?:半年|[月季年])|季度|(?:半年|[月季年])(?:[缴繳付])?|month(?:ly)?|quarter(?:ly)?|semi[- ]?annually|annual(?:ly)?|year(?:ly)?)$/i;
 
 // A second currency amount (with either a symbol or a code) is still part
 // of the observed quote. A bare upper bound is only recognized for ranges
@@ -227,7 +227,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
     const { label: priceLabel, period } = price
       ? quotedPrice(offerCard, offerLines, price, cleanText)
       : { label: null, period: "" };
-    const features = lagomFeatureMap(card, lines, cleanText);
+    const features = lagomFeatureMap(offerCard, offerLines, cleanText);
     const { orderUrl, identityUrl } = planLinks(card, fetchResult.finalUrl ?? source.url, source.url, cleanText);
     const status = stock.status ?? (orderUrl ? "available" : "unknown");
     const statusLabel = stock.label || (orderUrl ? "可订购入口" : "未知");
@@ -246,7 +246,7 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
       specs["流量"] ?? specs["monthly transfer"],
       specs.ip
     ].filter(Boolean).join(" / "));
-    const { region, route } = locationAndRoute(source, features, lines);
+    const { region, route } = locationAndRoute(source, features, offerLines);
     const noteLines = offerLines
       .filter((line) => line !== heading && line !== name && line !== price && line !== period)
       .filter((line) => !/立即购买|立即订购|在线订购|可用|起价/i.test(line))
