@@ -9,9 +9,11 @@ export function filterBaseProducts() {
     : state.products.filter((product) => product._ipType.value === state.activeCategory);
 }
 
+const facetLabel = (value) => typeof value === "string" ? value.trim() : "";
+
 export const facetValue = {
-  region: (product) => product.region,
-  provider: (product) => product.provider,
+  region: (product) => facetLabel(product.region),
+  provider: (product) => facetLabel(product.provider),
   ipType: (product) => product._ipType.value,
   status: (product) => product.status,
   price: priceBandFor
