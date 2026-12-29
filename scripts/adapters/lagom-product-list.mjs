@@ -40,7 +40,7 @@ function extractPrice(card, text, cleanText) {
 
 // In unstructured cards the cycle can follow the amount inline or occupy the
 // next line. A monthly transfer allowance is not a price's billing period.
-const standaloneCycle = /^(?:\/\s*)?(每[月季年]|(?:半年|[月季年])(?:[缴繳付])?|monthly|quarterly|semi[- ]?annually|annually|yearly)$/i;
+const standaloneCycle = /^(?:\/\s*)?(每(?:半年|[月季年])|季度|(?:半年|[月季年])(?:[缴繳付])?|month(?:ly)?|quarter(?:ly)?|semi[- ]?annually|annual(?:ly)?|year(?:ly)?)$/i;
 
 // A second currency amount (with either a symbol or a code) is still part
 // of the observed quote. A bare upper bound is only recognized for ranges
