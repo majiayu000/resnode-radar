@@ -112,7 +112,7 @@ If any attempt returns parseable WHMCS product DOM, parse:
 
 If direct/chrome attempts only return challenge pages but Reader snapshot succeeds, output AaITR product rows with evidence `reader_snapshot` and labels such as `快照: 库存充足`. Reader snapshot data is not treated as first-party official API data and must not claim precise price or order-link data unless the snapshot contains those fields.
 
-If every attempt fails, output one `blocked` record with `raw.attempts`. Search engine snippets can help discover candidate URLs, but must not be used as stock truth.
+If no attempt yields products, emit one terminal row with `raw.attempts`. Use `blocked` only when an official catalog attempt recorded an anti-bot challenge. Otherwise use `error` (for example, transport failure, HTTP error, or an unparseable catalog). A challenge on a discovery endpoint or third-party Reader alone does not establish an official catalog block. Search engine snippets can help discover candidate URLs, but must not be used as stock truth.
 
 ## Evidence And Risk Contract
 
