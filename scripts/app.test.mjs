@@ -972,9 +972,11 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
     ["D", null, "本条记录未收录"],
     ["E", { label: "未核实" }, "本条记录未收录"]
   ];
+  const durations = new Map([["A", "一天试用, \b每用户限购一次"], ["B", "一天试用"], ["C", "A < B & C"], ["E", { label: "未核实" }]]);
+  const expectedDurations = new Map([["A", "一天试用, 每用户限购一次"], ["B", "一天试用"], ["C", "A < B & C"]]);
   const refundProducts = refundCases.map(([id, terms]) => ({
     ...payload.products[0], id, name: id,
-    raw: terms === null ? undefined : { features: { 退款: terms } }
+    raw: terms === null ? undefined : { features: { 退款: terms, 时长: durations.get(id) } }
   }));
   for (const view of ["desktop details", "mobile cards", "comparison"]) {
     await t.test(`refund terms stay attached to their own plan in ${view}`, async () => {
@@ -997,6 +999,7 @@ test("site data loading, errors, and repeated refreshes stay consistent", async 
         const cells = new Map(card.querySelectorAll("dt").map((dt) => [dt.textContent, dt.nextElementSibling.textContent]));
         const id = cells.get("产品") ?? card.querySelector(view === "comparison" ? "p" : "h3").textContent;
         assert.equal(cells.get("退款条款（来源记录）"), refundCases.find(([key]) => key === id)[2], id);
+        assert.equal(cells.get("时长（来源记录）"), expectedDurations.get(id), id);
       }
       if (view === "comparison") page.document.querySelector("[data-compare-dialog]").close();
     });
