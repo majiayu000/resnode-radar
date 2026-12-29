@@ -1,6 +1,23 @@
 import { parse } from "node-html-parser";
 import { whmcsCheckout } from "./whmcs-checkout.mjs";
 
+// This catalog encodes the plan's advertised market in the title. Keep the
+// configured fallback for other catalogs, new title formats and unknown codes.
+const globalSeoRegions = new Map(Object.entries({
+  US: "美国", NL: "荷兰", CA: "加拿大", UK: "英国", HK: "香港", DE: "德国",
+  FR: "法国", KR: "韩国", ZA: "南非", ES: "西班牙", AT: "奥地利", DK: "丹麦",
+  IL: "以色列", TW: "台湾", HU: "匈牙利", TR: "土耳其", AU: "澳大利亚", PL: "波兰",
+  ID: "印度尼西亚", BG: "保加利亚", JP: "日本", BR: "巴西", IN: "印度", VN: "越南",
+  TH: "泰国", MX: "墨西哥", MY: "马来西亚", IT: "意大利", SG: "新加坡", GR: "希腊"
+}));
+
+function zlidcRegion(source, name) {
+  const fallback = source.regionHint ?? null;
+  if (source.id !== "zlidc-globe-dual-isp-seo" || fallback !== "全球") return fallback;
+  const code = /^([A-Z]{2})-ISP SEO(?:-\d+)?$/.exec(name)?.[1];
+  return globalSeoRegions.get(code) ?? fallback;
+}
+
 function zlidcFeatureMap(card, cleanText) {
   const out = {};
   for (const li of card.querySelectorAll("li")) {
@@ -40,7 +57,7 @@ export function parseZlidcProductWrap(source, fetchResult, fetchedAt, helpers) {
       finalUrl: fetchResult.finalUrl ?? source.url,
       fetchedAt,
       httpStatus: fetchResult.statusCode ?? null,
-      region: source.regionHint ?? null,
+      region: zlidcRegion(source, name),
       route,
       name,
       note: confirmationLine ?? "ZLIDC SEO/ISP product page",
