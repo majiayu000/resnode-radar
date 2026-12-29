@@ -89,10 +89,16 @@ function renderPrice(product) {
   return `${original} <small>（月均 ${escapeHtml(monthlyFormat.format(quote.monthly))} ${escapeHtml(quote.unit)}）</small>`;
 }
 
-function renderRefundTerms(product) {
-  const value = product.raw?.features?.["退款"];
-  const terms = typeof value === "string" && hasDisplayValue(value) ? value.trim() : "本条记录未收录";
-  return `<div><dt>退款条款（来源记录）</dt><dd>${escapeHtml(terms)}</dd></div>`;
+function renderPlanTerms(product) {
+  const features = product.raw?.features;
+  const refund = features?.["退款"];
+  const terms = typeof refund === "string" && hasDisplayValue(refund) ? refund.trim() : "本条记录未收录";
+  const value = features?.["时长"];
+  // Some historical provider text includes a stray backspace before the purchase limit.
+  const duration = typeof value === "string" ? value.replaceAll("\b", "").trim() : "";
+  const durationRow = hasDisplayValue(duration)
+    ? `<div><dt>时长（来源记录）</dt><dd>${escapeHtml(duration)}</dd></div>` : "";
+  return durationRow + `<div><dt>退款条款（来源记录）</dt><dd>${escapeHtml(terms)}</dd></div>`;
 }
 
 function renderSpecCell(product) {
@@ -129,7 +135,7 @@ function detailRowHtml(product) {
             <div><dt>状态</dt><dd>${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</dd></div>
             <div><dt>证据口径</dt><dd>${escapeHtml(product._evidenceBadge.label)}</dd></div>
             <div><dt>风险标签</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
-            ${renderRefundTerms(product)}
+            ${renderPlanTerms(product)}
             <div><dt>抓取时间</dt><dd>${escapeHtml(formatDateTime(product.fetchedAt))}</dd></div>
             <div><dt>来源</dt><dd><a href="${escapeHtml(sourceHref)}" target="_blank" rel="nofollow noopener">${escapeHtml(text(product.sourceUrl || product.finalUrl, "—"))}</a></dd></div>
           </dl>
@@ -267,7 +273,7 @@ function renderMobileCards(list, emptyMessage = "没有符合当前筛选条件�
             <div><dt>状态</dt><dd><span class="chip chip-status ${escapeHtml(statusClass(product.status))}">${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</span></dd></div>
             <div><dt>证据</dt><dd>${renderEvidenceBadge(product)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
-            ${renderRefundTerms(product)}
+            ${renderPlanTerms(product)}
           </dl>
           ${evidenceDetails ? `<details><summary>查看监控证据</summary>${evidenceDetails}</details>` : ""}
           <a class="link ${action.soft ? "is-soft" : ""}" href="${escapeHtml(action.href)}" target="_blank" rel="nofollow sponsored noopener">${action.text}</a>
@@ -520,7 +526,7 @@ function openCompare() {
             <div><dt>状态</dt><dd>${escapeHtml(text(product.statusLabel, statusLabels[product.status] ?? product.status))}</dd></div>
             <div><dt>证据</dt><dd>${escapeHtml(product._evidenceBadge.label)}</dd></div>
             <div><dt>风险</dt><dd class="detail-risk-tags">${renderRiskTags(product) || "—"}</dd></div>
-            ${renderRefundTerms(product)}
+            ${renderPlanTerms(product)}
             <div><dt>抓取</dt><dd>${escapeHtml(formatDateTime(product.fetchedAt))}</dd></div>
           </dl>
           <p class="evidence">${escapeHtml(text(product.evidence))}</p>
