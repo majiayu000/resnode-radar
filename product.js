@@ -270,6 +270,18 @@ function restoreLegacyZlidcNote(product) {
 }
 
 export function normalizeProduct(product, index) {
+  // The old ZoroCloud catalog attached one US/4837 hint to every card.
+  // Only replace that exact projection; the historical raw evidence stays intact.
+  if (product.provider === "ZoroCloud" && product.adapter === "lagom_product_list" &&
+      product.sourceId === "zoro-us-4837-isp" && product.region === "美国" &&
+      product.route === "4837 原生双 ISP" && product.status !== "blocked" && product.status !== "error") {
+    const features = product.raw?.features ?? {};
+    const carriers = ["电信", "联通", "移动"].filter((key) => typeof features[key] === "string" && features[key].trim());
+    const places = carriers.map((key) => features[key].match(/^[^|｜]+[|｜]([^|｜]+)$/)?.[1].trim());
+    product = { ...product,
+      region: places.length && places.every((place) => place && place === places[0]) ? places[0] : null,
+      route: carriers.map((key) => `${key}：${features[key]}`).join(" / ") || null };
+  }
   product = restoreLegacyZlidcNote(product);
   product = restoreLegacyLisaHostSpecs(product);
   // Historical WHMCS rows predate the monitor's explicit refund warning.
