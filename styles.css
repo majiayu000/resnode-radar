@@ -2048,6 +2048,7 @@ body::before {
   line-height: 1;
   box-shadow: var(--md);
   z-index: 50;
+  visibility: hidden;
   opacity: 0;
   transform: translateY(12px);
   pointer-events: none;
@@ -2055,6 +2056,7 @@ body::before {
 }
 
 .to-top.is-visible {
+  visibility: visible;
   opacity: 1;
   transform: none;
   pointer-events: auto;
