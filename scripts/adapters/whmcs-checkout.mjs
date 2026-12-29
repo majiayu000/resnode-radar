@@ -1,4 +1,6 @@
 export function isDisabledOrderLink(link) {
+  // An inert element and its descendants cannot be activated by the customer.
+  if (link.closest("[inert]")) return true;
   return link.hasAttribute("disabled") || link.classList.contains("disabled") ||
     link.getAttribute("aria-disabled")?.trim().toLowerCase() === "true";
 }
