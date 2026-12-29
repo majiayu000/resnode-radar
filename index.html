@@ -27,7 +27,11 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <script>
       (function () {
-        var t = localStorage.getItem("fff-ui-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        var t;
+        try { t = localStorage.getItem("fff-ui-theme"); } catch { /* Storage may be disabled. */ }
+        if (t !== "dark" && t !== "light") {
+          t = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
         document.documentElement.setAttribute("data-theme", t);
       })();
     </script>
