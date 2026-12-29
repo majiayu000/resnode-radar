@@ -39,6 +39,8 @@ export function hasBlockedCatalogFallback(product) {
 export function parseWebOrderUrl(value, base) {
   if (typeof value !== "string" || !value.trim() ||
       (base === undefined && !/^https?:\/\//i.test(value))) return null;
+  // An in-page jump is not a checkout destination on a provider catalog.
+  if (base !== undefined && value.trimStart().startsWith("#")) return null;
   try {
     const url = new URL(value, base);
     return (url.protocol === "https:" || url.protocol === "http:") && url.hostname ? url : null;
