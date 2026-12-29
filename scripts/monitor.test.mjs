@@ -957,3 +957,20 @@ test("official AaITR plan stock is independent of explicitly scoped add-on stock
       [status, label, level, checkout, null], name);
   }
 });
+
+test("Reader add-on facts do not start products or steal plan specifications", () => {
+  const report = [
+    "Markdown Content:", "Plan A Sold Out", "Optional backups are In Stock",
+    "CPU: 2 vCPU", "附加 IPv4： 缺货", "Price: 88元/月",
+    "Extra volumes Sold Out", "CPU: 1 vCPU"
+  ].join("\n");
+  const { products } = runMonitor({
+    [sourceUrl]: { status: 503 }, [readerUrlForSource]: { body: report }
+  }, readerEnabled, { validate: true });
+  assert.equal(products.length, 2);
+  assert.deepEqual(products.map(({ name, status, hardware, price }) => [name, status, hardware, price])
+    .sort(([a], [b]) => a.localeCompare(b)), [
+    ["Extra volumes", "unavailable", "1 vCPU", null],
+    ["Plan A", "unavailable", "2 vCPU", "88元/月"]
+  ]);
+});
