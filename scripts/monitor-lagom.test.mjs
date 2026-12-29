@@ -687,3 +687,19 @@ test("crossed-out Lagom specifications and routes are not current plan facts", (
   assert.equal(changed.orderUrl, new URL("/store/group/live", sourceUrl).href);
   assert.equal(products.find((product) => product.name === "Fallback plan").route, "GTT current path");
 });
+
+test("same store slug in different groups preserves each plan", () => {
+  const url = "https://fixture.invalid/catalog";
+  const read = (plans) => runMonitor(plans.map(card).join(""), {
+    id: "fixture", provider: "Synthetic", url, finalUrl: url
+  }).products;
+  const plans = [
+    { name: "East", href: "/store/east/basic" },
+    { name: "West", href: "/index.php?rp=%2Fstore%2Fwest%2Fbasic%2F" },
+    { name: "Other", href: "/store/east/pro" }
+  ];
+  const expected = { East: "fixture:store:east/basic", West: "fixture:store:west/basic", Other: "fixture:store:pro" };
+  for (const rows of [read(plans), read(plans.toReversed())]) {
+    assert.deepEqual(Object.fromEntries(rows.map((row) => [row.name, row.id])), expected);
+  }
+});
