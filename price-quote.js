@@ -3,7 +3,7 @@
 export const currencies = "USD|CAD|CNY|HKD|TWD|AUD|NZD|SGD|EUR|GBP|JPY";
 const amount = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?";
 const quotePattern = new RegExp(
-  `^(?:(${currencies}|[$¥€£])\\s*)?(${amount})\\s*(${currencies}|元)?(?:\\s*\\/\\s*|\\s+)([^/]+)$`, "i"
+  `^(?:(${currencies}|[$¥€£])\\s*)?(${amount})\\s*(${currencies}|[元$¥€£])?(?:\\s*\\/\\s*|\\s+)([^/]+)$`, "i"
 );
 const terms = [
   [1, /^(?:每月|月[缴繳付]?|monthly|month)$/i],
@@ -38,7 +38,7 @@ export function recurringQuote(product, value) {
   if (codes.some((other) => other !== code) || (code && symbols.some((s) => !symbolCodes[s].includes(code)))) return null;
   // A bare $ or ¥ (or 元) is ambiguous across vendors. Group like notation
   // within the same source catalog only; never invent an ISO currency or FX rate.
-  if (!code && (!product.sourceId || new Set(symbols).size !== 1)) return null;
+  if (!code && (!product.sourceId || symbols.length !== 1)) return null;
   const unit = code || symbols[0];
   const [whole, fraction = ""] = decimal.split(".");
   // Keep an exact monthly ratio for sorting and the display value for Intl.
