@@ -472,6 +472,12 @@ test("Lagom keeps live ranges and additional charges out of fixed monthly quotes
     ["Inline range", '<div class="price-amount">$12 USD to $120 USD / Annually</div>', "$12 USD to $120 USD / Annually", 12, null],
     ["Extra fee", '<div class="price-amount">$12 USD + $60 USD setup fee</div><div class="price-cycle">Annually</div>', "$12 USD + $60 USD setup fee/Annually", 12, null],
     ["Fee after cycle", '<div class="price-amount">$12 USD / Annually + 60 USD setup fee</div><div class="price-cycle">Annually</div>', "$12 USD / Annually + 60 USD setup fee", 12, null],
+    ["Fee after singular cycle", '<div class="price-amount">$12 USD / month + 60 USD setup fee</div><div class="price-cycle">month</div>', "$12 USD / month + 60 USD setup fee", 12, null],
+    ["Range with singular cycle", '<div class="price-amount">$12 USD – 24 / quarter</div><div class="price-cycle">quarter</div>', "$12 USD – 24 / quarter", 12, null],
+    ["Inline year", '<div class="price-amount">$12 USD / year</div>', "$12 USD/year", 12, 1],
+    ["Inline quarter", '<div class="price-amount">$12 USD / 季度</div>', "$12 USD/季度", 12, 4],
+    ["Inline half year", '<div class="price-amount">$12 USD / 每半年</div>', "$12 USD/每半年", 12, 2],
+    ["Transfer allowance", '<div class="price-amount">$12 USD / monthly transfer</div>', "$12 USD", 12, null],
     ["Starting", '<div class="price-amount">Starting at $12 USD</div><div class="price-cycle">Annually</div>', "Starting at $12 USD/Annually", 12, null],
     ["Discount", '<div class="price"><del>$120 USD</del><ins>$12 USD / Annually</ins></div>', "$12 USD/Annually", 12, 1],
     ["Regular grouped", '<div class="price-amount">$1,200.00 USD</div><div class="price-cycle">Annually</div>', "$1,200.00 USD/Annually", 1200, 100],
@@ -661,4 +667,23 @@ test("Lagom keeps ISO-only invoice amounts and their comparison basis", () => {
     assert.deepEqual([row.price, row.priceValue, recurringQuote(row, row.priceValue)?.group ?? null],
       [price, value, group], name);
   }
+});
+
+test("crossed-out Lagom specifications and routes are not current plan facts", () => {
+  const html = `<div class="product"><h3>Changed plan</h3><div class="price">$12 USD / Monthly</div>
+    <ul><li><del>CPU: 8 cores</del></li><li>CPU: 2 cores</li>
+    <li><s>RAM: 32 GB</s></li><li>RAM: 4 GB</li>
+    <li>Bandwidth: <del>10 Gbps</del><ins>1 Gbps</ins></li>
+    <li><s>线路: retired route</s></li><li>线路: live route</li></ul>
+    <a href="/store/group/live">Order</a></div>
+    <div class="product"><h3>Fallback plan</h3><div class="price">$5 USD / Monthly</div>
+    <p><del>NTT archived path</del></p><p>GTT current path</p></div>`;
+  const { products } = runMonitor(html);
+  const changed = products.find((product) => product.name === "Changed plan");
+  assert.equal(changed.hardware, "2 cores / 4 GB");
+  assert.equal(changed.bandwidth, "1 Gbps");
+  assert.equal(changed.route, "live route");
+  assert.equal(changed.raw.features.CPU, "2 cores");
+  assert.equal(changed.orderUrl, new URL("/store/group/live", sourceUrl).href);
+  assert.equal(products.find((product) => product.name === "Fallback plan").route, "GTT current path");
 });
