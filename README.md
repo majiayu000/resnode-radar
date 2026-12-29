@@ -30,27 +30,16 @@ data-first: no fallback mock products are shown when live provider parsing fails
 
 ## Quick Start
 
-Use Node.js 24 or newer. The repository includes `.nvmrc` for local version
-selection.
-
-Install dependencies:
+The site is ready to preview from a fresh checkout. With Python 3, run this
+from the repository root:
 
 ```sh
-npm ci
+python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
-Generate static assets, update monitor data, validate it, and run the local
-preview:
-
-```sh
-npm run assets
-npm run monitor
-npm run monitor:validate
-npm run check
-npm run serve
-```
-
-Open `http://127.0.0.1:4173/`.
+Open `http://127.0.0.1:4173/`. This serves the committed assets and
+`data/products.json`; no Node installation, provider requests, or snapshot
+regeneration are needed. Stop the server with Ctrl+C.
 
 ## Public Site
 
@@ -72,15 +61,8 @@ as an npm package. `package.json` stays `private: true` intentionally.
 
 ## Local Preview
 
-```sh
-npm run assets
-npm run monitor
-npm run monitor:validate
-npm run check
-npm run serve
-```
-
-Open `http://127.0.0.1:4173/`.
+Follow [Quick Start](#quick-start) to view the checked-in snapshot. To collect
+new observations instead, see [Update Data](#update-data).
 
 ## Data Contract
 
@@ -106,17 +88,18 @@ distinguish:
 
 ## Update Data
 
+To collect fresh observations, use Node.js 24 or newer (`.nvmrc` is provided)
+and install the dependencies. This contacts the configured sources and replaces
+`data/products.json` if the resulting snapshot passes validation. Blocked and
+error records are valid observations.
+
 ```sh
+npm ci
 npm run monitor
 npm run monitor:validate
 ```
 
 ## Monitoring
-
-```sh
-npm run monitor
-npm run monitor:validate
-```
 
 The GitHub Actions schedule requests a run of `.github/workflows/monitor.yml`
 every 30 minutes, but GitHub delays scheduled runs: between 2026-10-28 and
