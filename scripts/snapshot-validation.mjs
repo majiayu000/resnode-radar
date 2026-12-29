@@ -42,6 +42,7 @@ export function validateSnapshot(payload, configured) {
     if (product.status === "available" && product.stockCount === 0) {
       fail(`available product ${product.id} contradicts zero stockCount`);
     }
+    if (!parseWebOrderUrl(product.sourceUrl)) fail(`product ${product.id} sourceUrl must be an absolute HTTP(S) URL`);
     if (product.orderUrl != null && !parseWebOrderUrl(product.orderUrl)) {
       fail(`product ${product.id} orderUrl must be an absolute HTTP(S) URL when supplied`);
     }
