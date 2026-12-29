@@ -365,7 +365,7 @@ function renderIpDist() {
       const count = state.products.filter((p) => p._ipType.value === cat.value).length;
       const pct = ((count / total) * 100).toFixed(1);
       return `
-        <button class="dist-row" data-category="${cat.value}" type="button">
+        <button class="dist-row" data-category="${cat.value}" type="button"${count === 0 ? " disabled" : ""}>
           <span class="dist-dot" style="--c:${cat.dot}"></span>
           <span class="dist-name">${cat.label}</span>
           <span class="dist-track"><span class="dist-fill" style="--c:${cat.dot};width:${pct}%"></span></span>
