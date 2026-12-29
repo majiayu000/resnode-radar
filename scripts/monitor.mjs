@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { URL } from "node:url";
 import { parse } from "node-html-parser";
 import { validateSnapshot } from "./snapshot-validation.mjs";
-import { blockedFetchEvidence, hasBlockedCatalogFallback, isCatalogAttempt, hasFetchError, isReaderSnapshot, mentionsBlockedFetch } from "../evidence.js";
+import { blockedFetchEvidence, hasBlockedCatalogFallback, isCatalogAttempt, hasFetchError, isReaderSnapshot, mentionsBlockedFetch, parseWebOrderUrl } from "../evidence.js";
 import { isOfficialAaitrStock, matchSnapshotHeading, statusFromSnapshotStock, stockLabelFromText, stripStockLabels } from "./aaitr-snapshot-stock.mjs";
 import { parseLagomProductList } from "./adapters/lagom-product-list.mjs";
 import { parseZlidcProductWrap } from "./adapters/zlidc-product-wrap.mjs";
@@ -264,6 +264,10 @@ function blockedRecord(source, fetchResult, reason, extra = {}) {
 
 function errorRecord(source, fetchResult, error, extra = {}) {
   return baseRecord(source, fetchResult, {
+    // Keep an invalid configured URL in attempt diagnostics, never in a public link.
+    ...(parseWebOrderUrl(source.url) ? {} : {
+      sourceUrl: null, finalUrl: parseWebOrderUrl(fetchResult?.finalUrl)?.href ?? null
+    }),
     name: `${source.provider} 监控源`,
     status: "error",
     statusLabel: "抓取失败",

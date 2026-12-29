@@ -27,7 +27,7 @@ export function validateSnapshot(payload, configured) {
     expectedSummary.total++;
     if (validStatuses.has(product.status)) expectedSummary[product.status]++;
     if (!isObservationTime(product.fetchedAt)) fail(`product ${product.id ?? "<unknown>"} fetchedAt must be an ISO timestamp with a timezone`);
-    for (const field of ["sourceId", "provider", "category", "adapter", "sourceUrl", "status", "statusLabel", "evidence"]) {
+    for (const field of ["sourceId", "provider", "category", "adapter", "status", "statusLabel", "evidence"]) {
       if (product[field] === undefined || product[field] === null || product[field] === "") fail(`product ${product.id ?? "<unknown>"} missing ${field}`);
     }
     if (!validStatuses.has(product.status)) fail(`product ${product.id} has invalid status ${product.status}`);
@@ -42,7 +42,8 @@ export function validateSnapshot(payload, configured) {
     if (product.status === "available" && product.stockCount === 0) {
       fail(`available product ${product.id} contradicts zero stockCount`);
     }
-    if (!parseWebOrderUrl(product.sourceUrl)) fail(`product ${product.id} sourceUrl must be an absolute HTTP(S) URL`);
+    const noObservedSource = product.status === "error" && product.evidenceLevel?.value === "error" && product.sourceUrl === null;
+    if (!noObservedSource && !parseWebOrderUrl(product.sourceUrl)) fail(`product ${product.id} sourceUrl must be an absolute HTTP(S) URL`);
     if (product.orderUrl != null && !parseWebOrderUrl(product.orderUrl)) {
       fail(`product ${product.id} orderUrl must be an absolute HTTP(S) URL when supplied`);
     }
