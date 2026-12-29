@@ -123,3 +123,23 @@ test("exact quote parsing is bounded and handles only recognized decimal notatio
     assert.deepEqual(visibleProducts().map(p => p.id), ["z-zero", "a-tiny", "z-month", "a-quarter"]);
   } finally { Object.assign(state, prev); }
 });
+
+test("a trailing currency symbol sorts like the same catalog's prefix notation", () => {
+  const quote = (price, value, sourceId = "fixture") => recurringQuote({ price, sourceId }, value);
+  for (const unit of ["€", "£", "$", "¥"]) {
+    assert.deepEqual(quote("60 " + unit + "/year", 60), quote(unit + "60/year", 60));
+    assert.ok(quote("60 " + unit + "/year", 60));
+    assert.notEqual(quote("60 " + unit + "/year", 60).group, quote(unit + "60/year", 60, "other").group);
+    assert.equal(quote("60 " + unit + "/year", 60, ""), null);
+  }
+  for (const price of ["€60€/year", "€60£/year", "USD 60 €/year", "60 €/year + fee"]) {
+    assert.equal(quote(price, 60), null);
+  }
+  const previous = { activeSort: state.activeSort, products: state.products };
+  try {
+    state.activeSort = "price";
+    state.products = [["higher", "€20/month", 20], ["lower", "60 €/year", 60]].map(
+      ([id, price, priceValue], index) => normalizeProduct({ id, name: id, sourceId: "fixture", price, priceValue }, index));
+    assert.deepEqual(visibleProducts().map(({ id }) => id), ["lower", "higher"]);
+  } finally { Object.assign(state, previous); }
+});
