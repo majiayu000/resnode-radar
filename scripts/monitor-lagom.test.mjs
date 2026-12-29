@@ -440,6 +440,31 @@ test("Lagom price labels distinguish advertised starting prices from fixed quote
   }
 });
 
+test("Lagom preserves the invoice currency when grouping recurring quotes", () => {
+  const cases = [
+    ["Hong Kong", "$120 HKD", "$120 HKD/Quarterly", "HKD"],
+    ["Singapore", "$15 SGD", "$15 SGD/Quarterly", "SGD"],
+    ["Australia", "$0 AUD", "$0 AUD/Quarterly", "AUD"],
+    ["New Zealand", "$30 NZD", "$30 NZD/Quarterly", "NZD"],
+    ["Taiwan", "$90 TWD", "$90 TWD/Quarterly", "TWD"],
+    ["Japan", "￥300 JPY", "￥300 JPY/Quarterly", "JPY"],
+    ["Euro", "€24 EUR", "€24 EUR/Quarterly", "EUR"],
+    ["Pound", "£18 GBP", "£18 GBP/Quarterly", "GBP"],
+    ["Conflict", "$12 EUR", "$12 EUR/Quarterly", null],
+    ["Surcharge", "$120 HKD + 40 HKD setup fee", "$120 HKD + 40 HKD setup fee/Quarterly", null],
+    ["Original dollar", "$12 USD", "$12 USD/Quarterly", "USD"],
+    ["No code", "$12", "$12/Quarterly", "~$:fixture"]
+  ];
+  const { products } = runMonitor(cases.map(([name, quote]) =>
+    '<div class="product"><h3>' + name + '</h3><div class="price-amount">' + quote +
+    '</div><div class="price-cycle">Quarterly</div></div>').join(""), { id: "fixture" });
+  for (const [name, , price, group] of cases) {
+    const row = products.find((item) => item.name === name);
+    assert.equal(row?.price, price, name);
+    assert.equal(recurringQuote(row, row.priceValue)?.group ?? null, group, name);
+  }
+});
+
 test("Lagom keeps live ranges and additional charges out of fixed monthly quotes", () => {
   const cases = [
     ["Range", '<div class="price-amount">$12 USD – $120 USD</div><div class="price-cycle">Annually</div>', "$12 USD – $120 USD/Annually", 12, null],
