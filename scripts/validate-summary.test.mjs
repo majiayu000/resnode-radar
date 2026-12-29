@@ -197,3 +197,24 @@ test("published order links must be absolute web URLs, even if stock is known", 
     assert.equal(validateSnapshot(payload).length === 0, valid, JSON.stringify(orderUrl));
   }
 });
+
+test("unknown validator arguments cannot silently check the default snapshot", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-validator-args-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  mkdirSync(join(dir, "monitor"));
+  writeFileSync(join(dir, "data/products.json"), JSON.stringify({
+    schemaVersion: 1, generatedAt: product.fetchedAt, sourceCount: 1, products, summary
+  }));
+  writeFileSync(join(dir, "monitor/sources.json"), JSON.stringify([{ id: "test" }, { id: "missing" }]));
+  writeFileSync(join(dir, "candidate.json"), "{}");
+
+  for (const args of [["--check-source"], ["candidate.json"], ["--check-sources", "candidate.json"], [""]]) {
+    const result = spawnSync(process.execPath, [validator, ...args], { cwd: dir, encoding: "utf8" });
+    assert.ifError(result.error);
+    assert.equal(result.status, 2, JSON.stringify(args));
+    assert.match(result.stderr, /Unexpected argument:/);
+    assert.match(result.stderr, /Usage:.*--check-sources/);
+    assert.equal(result.stdout, "");
+  }
+});
