@@ -5,7 +5,8 @@ import { parse } from "node-html-parser";
 
 const root = new URL("../", import.meta.url);
 const site = new URL("https://majiayu000.github.io/resnode-radar/");
-const head = parse(readFileSync(new URL("index.html", root), "utf8")).querySelector("head");
+const page = parse(readFileSync(new URL("index.html", root), "utf8"));
+const head = page.querySelector("head");
 const meta = (key, value) => head.querySelector(`meta[${key}="${value}"]`)?.getAttribute("content");
 
 test("the sitemap and sharing metadata identify the published project homepage", () => {
@@ -13,6 +14,12 @@ test("the sitemap and sharing metadata identify the published project homepage",
   assert.equal(meta("property", "og:url"), site.href);
   const sitemap = parse(readFileSync(new URL("sitemap.xml", root), "utf8"));
   assert.ok(sitemap.querySelectorAll("urlset > url > loc").some(loc => loc.textContent.trim() === site.href));
+});
+
+test("the refresh FAQ points to the monitor run history for actual execution", () => {
+  const explanation = page.querySelector("#faq-refresh").nextElementSibling;
+  const history = "https://github.com/majiayu000/resnode-radar/actions/workflows/monitor.yml";
+  assert.ok(explanation?.querySelector(`a[href="${history}"]`));
 });
 
 test("the social cards reference a shipped PNG with the advertised dimensions", () => {
