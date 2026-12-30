@@ -30,7 +30,7 @@ export function isCatalogAttempt(attempt) {
 }
 
 export function hasBlockedCatalogFallback(product) {
-  return product.raw?.strategy === "reader_snapshot" && Array.isArray(product.raw.attempts) &&
+  return isReaderSnapshot(product) && Array.isArray(product.raw?.attempts) &&
     product.raw.attempts.some((attempt) => isCatalogAttempt(attempt) && attempt.outcome === "blocked");
 }
 
