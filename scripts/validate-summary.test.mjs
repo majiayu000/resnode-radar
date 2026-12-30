@@ -263,3 +263,32 @@ test("publication validates UTF-8 bytes without treating a real replacement char
     });
   }
 });
+
+test("publication checks the original numeric token for precise inventory", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-exact-stock-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  mkdirSync(join(dir, "monitor"));
+  writeFileSync(join(dir, "monitor/sources.json"), JSON.stringify([{ id: product.sourceId }]));
+  for (const [token, valid, status = "available"] of [
+    ["0.99999999999999999", false], ["1.0000000000000001", false], ["9007199254740990.9", false],
+    ["100000000000000001e-17", false], ["1e-400", false, "unknown"], ["-1e-400", false, "unknown"],
+    ["2.5", false], ["9007199254740992", false], ['"2"', false], ["0", true, "unknown"],
+    ["0.000e-400", true, "unknown"], ["2", true], ["2.0000", true], ["250e-1", true],
+    ["0.0012e4", true], ["9007199254740991", true], ["90071992547409910e-1", true]
+  ]) {
+    const row = { ...product, status, orderUrl: null, stockCount: "TOKEN",
+      evidenceLevel: { value: status === "available" ? "stock-count" : "unverified", label: "fixture", className: "fixture" } };
+    const counts = { ...summary, total: 1, available: 0, blocked: 0, [status]: 1 };
+    const data = JSON.stringify({ schemaVersion: 1, generatedAt: row.fetchedAt, sourceCount: 1,
+      products: [row], summary: counts }).replace('"stockCount":"TOKEN"', '"stockCount":' + token);
+    writeFileSync(join(dir, "data/products.json"), data);
+    for (const args of [[], ["--check-sources"]]) {
+      const result = spawnSync(process.execPath, [validator, ...args], { cwd: dir, encoding: "utf8" });
+      assert.ifError(result.error);
+      assert.equal(result.status, valid ? 0 : 1, token + ": " + result.stderr);
+      if (!valid) assert.match(result.stderr, /stockCount/);
+      else assert.match(result.stdout, /Validated 1 monitor records/);
+    }
+  }
+});
