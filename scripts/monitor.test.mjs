@@ -177,6 +177,10 @@ test("invalid configured official URLs fail before making any request", () => {
     const { products, calls } = runMonitor({ [url]: { body: productHtml } }, { url });
     assert.deepEqual(calls, []);
     assert.equal(products[0].status, "error");
+    if (url === "not a URL") {
+      assert.equal(products[0].sourceUrl, null);
+      assert.equal(products[0].finalUrl, null);
+    }
     assert.equal(products[0].raw.attempts[0].outcome, "error");
     assert.match(products[0].raw.attempts[0].error, /URL/);
   }

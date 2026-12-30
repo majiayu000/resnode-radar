@@ -64,6 +64,12 @@ test("publication attributes each row to the metadata of its own configured sour
       raw: { strategy: "reader_snapshot", sourcePageUrl: "https://example.invalid/alternate", stockLabel: "In Stock" }
     };
     assert.deepEqual(validateSnapshot(snapshot([products[0], alternate]), [east, reader]), []);
+    for (const sourceUrl of ["catalog/plan", " ", "mailto:stock@example.invalid", 42]) {
+      const broken = { ...alternate, sourceUrl, raw: { ...alternate.raw, sourcePageUrl: sourceUrl } };
+      assert.deepEqual(validateSnapshot(snapshot([products[0], broken]), [east, reader]), [
+        "product sku-west sourceUrl must be an absolute HTTP(S) URL"
+      ]);
+    }
   });
 
   await t.test("portable validation without config allows historical metadata", () => {
