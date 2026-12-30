@@ -143,3 +143,31 @@ test("a trailing currency symbol sorts like the same catalog's prefix notation",
     assert.deepEqual(visibleProducts().map(({ id }) => id), ["lower", "higher"]);
   } finally { Object.assign(state, previous); }
 });
+
+test("explicit multi-year and semiannual invoices sort by monthly cost", () => {
+  const rows = [
+    ["monthly", "USD 10/month", 10, 1],
+    ["six", "USD 30/Semi-Annual", 30, 6],
+    ["two", "USD 96/Biennially", 96, 24],
+    ["three", "USD 108/Triennially", 108, 36]
+  ];
+  const previous = { products: state.products, activeSort: state.activeSort };
+  try {
+    state.activeSort = "price";
+    for (const input of [rows, rows.toReversed()]) {
+      state.products = input.map(([id, price, priceValue], index) =>
+        normalizeProduct({ id, name: id, sourceId: "fixture", price, priceValue }, index));
+      assert.deepEqual(visibleProducts().map(({ id }) => id), ["three", "two", "six", "monthly"]);
+      assert.deepEqual(state.products.map((row) => row._recurringQuote?.months), input.map((row) => row[3]));
+    }
+  } finally { Object.assign(state, previous); }
+
+  const quote = (price) => recurringQuote({ price, sourceId: "fixture" }, 120);
+  for (const [cycle, months] of [["biennial", 24], ["TRIENNIAL", 36], ["semiannual", 6]]) {
+    assert.equal(quote("USD 120/" + cycle)?.months, months);
+  }
+  for (const price of ["USD 120/biannual", "USD 120/triannual", "from USD 120/biennially",
+    "USD 120/triennially + setup", "USD 120/biennial trial"]) {
+    assert.equal(quote(price), null);
+  }
+});

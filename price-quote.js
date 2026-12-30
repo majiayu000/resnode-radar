@@ -8,8 +8,10 @@ const quotePattern = new RegExp(
 const terms = [
   [1, /^(?:每月|月[缴繳付]?|monthly|month)$/i],
   [3, /^(?:每季|季度|季[缴繳付]?|quarterly|quarter)$/i],
-  [6, /^(?:每半年|半年[缴繳付]?|semi[- ]?annually)$/i],
-  [12, /^(?:每年|年[缴繳付]?|annual(?:ly)?|year(?:ly)?)$/i]
+  [6, /^(?:每半年|半年[缴繳付]?|semi[- ]?annual(?:ly)?)$/i],
+  [12, /^(?:每年|年[缴繳付]?|annual(?:ly)?|year(?:ly)?)$/i],
+  [24, /^biennial(?:ly)?$/i],
+  [36, /^triennial(?:ly)?$/i]
 ];
 const symbolCodes = {
   "$": ["USD", "CAD", "HKD", "TWD", "AUD", "NZD", "SGD"],
