@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { isObservationTime } from "./scripts/observation-time.mjs";
-import { text, normalizeSearch } from "./util.js";
+import { normalizeSearch } from "./util.js";
 import { numericPriceValue, priceBandFor, orderabilityRank, stableCompare } from "./product.js";
 
 export function filterBaseProducts() {
@@ -61,7 +61,7 @@ export function visibleProducts() {
   const list = filteredProducts();
   return [...list].sort((a, b) => {
     if (state.activeSort === "region") {
-      return text(a.region, "").localeCompare(text(b.region, ""), "zh-CN") || stableCompare(a, b);
+      return facetValue.region(a).localeCompare(facetValue.region(b), "zh-CN") || stableCompare(a, b);
     }
     if (state.activeSort === "price") {
       return comparePrice(a, b) || orderabilityRank(a) - orderabilityRank(b) || stableCompare(a, b);
