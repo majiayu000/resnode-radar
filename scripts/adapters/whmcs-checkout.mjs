@@ -10,6 +10,8 @@ export function isDisabledOrderLink(link) {
 export function whmcsCheckout(card, baseUrl, sourceId, index) {
   let disabledPid = null;
   for (const link of card.querySelectorAll('a[href*="cart.php"]')) {
+    // Deleted controls belong to an obsolete offer, even as fallback identities.
+    if (link.closest("del") || link.closest("s")) continue;
     const url = URL.parse(link.getAttribute("href"), baseUrl);
     if (!url || !["http:", "https:"].includes(url.protocol) || !url.pathname.endsWith("/cart.php") ||
         url.searchParams.get("a") !== "add") continue;
