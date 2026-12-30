@@ -43,7 +43,10 @@ export function parseWebOrderUrl(value, base) {
   if (base !== undefined && value.trimStart().startsWith("#")) return null;
   try {
     const url = new URL(value, base);
-    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname ? url : null;
+    // A public checkout destination must not embed credentials or disguise
+    // the actual host in the userinfo portion of its URL.
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname
+      && !url.username && !url.password ? url : null;
   } catch {
     return null;
   }
