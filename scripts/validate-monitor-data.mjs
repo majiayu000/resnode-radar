@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { validateSnapshot } from "./snapshot-validation.mjs";
 
@@ -9,9 +10,18 @@ if (unexpected !== undefined) {
   process.exit(2);
 }
 
-const payload = JSON.parse(readFileSync("data/products.json", "utf8"));
+function readJson(path) {
+  const bytes = readFileSync(path);
+  if (!isUtf8(bytes)) {
+    console.error(`${path} must contain valid UTF-8`);
+    process.exit(1);
+  }
+  return JSON.parse(bytes.toString("utf8"));
+}
+
+const payload = readJson("data/products.json");
 const configured = args.includes("--check-sources")
-  ? JSON.parse(readFileSync("monitor/sources.json", "utf8")) : undefined;
+  ? readJson("monitor/sources.json") : undefined;
 const errors = validateSnapshot(payload, configured);
 if (errors.length) {
   for (const message of errors) console.error(message);
