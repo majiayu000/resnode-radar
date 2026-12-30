@@ -21,7 +21,7 @@
     "assets": "node scripts/generate-assets.mjs",
     "monitor": "node scripts/monitor.mjs",
     "monitor:validate": "node scripts/validate-monitor-data.mjs --check-sources",
-    "serve": "python3 -m http.server 4173"
+    "serve": "python3 -m http.server 4173 --bind 127.0.0.1"
   },
   "dependencies": {
     "node-html-parser": "9.0.23"
