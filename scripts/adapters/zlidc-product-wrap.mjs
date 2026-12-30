@@ -22,7 +22,7 @@ function zlidcFeatureMap(card, cleanText) {
   const out = {};
   for (const li of card.querySelectorAll("li")) {
     const strong = li.querySelector("strong");
-    const label = cleanText(strong?.text).replace(/[：:]+$/, "");
+    const label = cleanText(strong?.text).replace(/[：:]+$/, "").trim();
     const value = cleanText(li.text.replace(strong?.text ?? "", ""));
     if (label && value) out[label] = value;
   }
