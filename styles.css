@@ -16,15 +16,15 @@
   --grad: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
   --grad-ink: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
 
-  --ok: #0ba678;
+  --ok: #08744f;
   --ok-soft: #e3f7f0;
-  --bad: #e5484d;
+  --bad: #b52e38;
   --bad-soft: #fdeced;
-  --warn: #d97706;
+  --warn: #975103;
   --warn-soft: #fdf3e2;
-  --block: #ed6a1e;
+  --block: #a8420e;
   --block-soft: #fdeee3;
-  --off: #8b94a3;
+  --off: #626c7b;
   --off-soft: #eef0f4;
 
   --r-xs: 6px;
