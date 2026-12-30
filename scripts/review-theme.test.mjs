@@ -76,4 +76,49 @@ for (const name of ["aaitr", "lisahost"]) {
     listeners.pageshow?.({ persisted: true });
     assert.deepEqual(paints, ["light", "dark", "light", "dark"]);
   });
+
+  test(name + " open review follows theme changes without navigation", () => {
+    const listeners = {};
+    const mediaListeners = {};
+    let saved = "light";
+    const paints = [];
+    const local = { getItem() { return saved; } };
+    const media = {
+      matches: false,
+      addEventListener(type, listener) { mediaListeners[type] = listener; }
+    };
+    runPage({
+      addEventListener(type, listener) { listeners[type] = listener; },
+      localStorage: local,
+      matchMedia: () => media,
+      document: { documentElement: { setAttribute(attr, value) {
+        assert.equal(attr, "data-theme");
+        paints.push(value);
+      } } }
+    });
+
+    assert.deepEqual(paints, ["light"]);
+    saved = "dark";
+    listeners.storage?.({ key: "unrelated", storageArea: local });
+    listeners.storage?.({ key: "fff-ui-theme", storageArea: {} });
+    assert.deepEqual(paints, ["light"]);
+    listeners.storage?.({ key: "fff-ui-theme", storageArea: local });
+    assert.equal(paints.at(-1), "dark");
+
+    // A saved override wins over the system color scheme.
+    media.matches = false;
+    mediaListeners.change?.({ matches: false });
+    assert.equal(paints.at(-1), "dark");
+
+    // Clearing localStorage in the other tab restores system appearance.
+    saved = null;
+    listeners.storage?.({ key: null, storageArea: local });
+    assert.equal(paints.at(-1), "light");
+    media.matches = true;
+    mediaListeners.change?.({ matches: true });
+    assert.equal(paints.at(-1), "dark");
+    media.matches = false;
+    mediaListeners.change?.({ matches: false });
+    assert.equal(paints.at(-1), "light");
+  });
 }
