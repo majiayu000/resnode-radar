@@ -121,7 +121,7 @@ function assertUnavailable(page) {
   for (const selector of ["[data-stat-total]", "[data-stat-available]", "[data-stat-unavailable]", "[data-stat-sources]", "[data-ring-pct]", "[data-trust-age]", "[data-sync]"]) {
     assert.equal(page.text(selector), "-", selector);
   }
-  assert.equal(page.text("[data-result-count]"), "显示 0 / 0 条");
+  assert.equal(page.text("[data-result-count]"), "记录数未知");
 }
 
 test("site data loading, errors, and repeated refreshes stay consistent", async (t) => {

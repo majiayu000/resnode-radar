@@ -297,10 +297,8 @@ function renderEmpty(message) {
 }
 
 function renderResultCount(count) {
-  const total = filterBaseProducts().length;
-  document.querySelectorAll("[data-result-count]").forEach((node) => {
-    node.textContent = `显示 ${count} / ${total} 条`;
-  });
+  const label = state.payload ? `显示 ${count} / ${filterBaseProducts().length} 条` : "记录数未知";
+  setText("[data-result-count]", label);
 }
 
 // The main dock follows the whole inventory. Keep a keyboard-reachable action
