@@ -17,6 +17,8 @@ export function stripStockLabels(text) {
 }
 
 export function matchSnapshotHeading(text) {
+  // A restock notification prompt is a control, not a plan reporting stock.
+  if (/^(?:(?:notify|alert|e-?mail)\s+me|let\s+me\s+know|get\s+notified)\s+(?:when|once)\b/i.test(text.trimStart())) return null;
   return text.match(heading);
 }
 

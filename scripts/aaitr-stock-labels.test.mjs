@@ -23,3 +23,13 @@ for (const [label, expected] of [
     if (expected === "unavailable") assert.equal(stockLabelFromText(`In Stock / ${title}`), label);
   });
 }
+
+test("restock notification prompts are not additional product headings", () => {
+  for (const text of [
+    "Notify me when back in stock", "Email me once this item is in stock",
+    "Get notified when Starter is in stock", "Let me know when this is in stock",
+  ]) assert.equal(matchSnapshotHeading(text), null, text);
+  for (const name of ["Notify Pro", "Email Relay", "Stock Alert"]) {
+    assert.deepEqual(matchSnapshotHeading(name + " In Stock")?.slice(1), [name, "In Stock"]);
+  }
+});
