@@ -218,3 +218,48 @@ test("unknown validator arguments cannot silently check the default snapshot", (
     assert.equal(result.stdout, "");
   }
 });
+
+test("publication validates UTF-8 bytes without treating a real replacement character as corruption", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "resnode-utf8-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "data"));
+  mkdirSync(join(dir, "monitor"));
+  const provider = "目录\uFFFD甲";
+  const rows = products.map((row) => ({ ...row, provider }));
+  const data = JSON.stringify({ schemaVersion: 1, generatedAt: product.fetchedAt,
+    sourceCount: 1, products: rows, summary });
+  const config = JSON.stringify([{ id: product.sourceId, provider }]);
+
+  // The old lossy decoder mapped this byte back to the same provider name.
+  function bytes(json, corrupt) {
+    const encoded = Buffer.from(json);
+    if (!corrupt) return encoded;
+    const marker = Buffer.from("\uFFFD");
+    const offset = encoded.indexOf(marker);
+    assert.notEqual(offset, -1);
+    return Buffer.concat([encoded.subarray(0, offset), Buffer.of(0xff), encoded.subarray(offset + marker.length)]);
+  }
+
+  for (const [label, badData, badConfig, checkConfig, expectedPath] of [
+    ["literal replacement character", false, false, true, null],
+    ["bad snapshot without config", true, false, false, "data/products.json"],
+    ["bad snapshot with config", true, false, true, "data/products.json"],
+    ["bad config", false, true, true, "monitor/sources.json"],
+    ["unchecked config is not read", false, true, false, null]
+  ]) {
+    await t.test(label, () => {
+      writeFileSync(join(dir, "data/products.json"), bytes(data, badData));
+      writeFileSync(join(dir, "monitor/sources.json"), bytes(config, badConfig));
+      const result = spawnSync(process.execPath, [validator, ...(checkConfig ? ["--check-sources"] : [])],
+        { cwd: dir, encoding: "utf8" });
+      assert.ifError(result.error);
+      assert.equal(result.status, expectedPath ? 1 : 0, result.stderr || result.stdout);
+      if (expectedPath) {
+        assert.equal(result.stderr.trim(), expectedPath + " must contain valid UTF-8");
+        assert.equal(result.stdout, "");
+      } else {
+        assert.match(result.stdout, /Validated 2 monitor records/);
+      }
+    });
+  }
+});
