@@ -88,7 +88,7 @@ export function countUp(el, target) {
   function step(now) {
     // A newer render may have replaced the count with an unknown/error state.
     if (countAnimations.get(el) !== animation) return;
-    const p = Math.min(1, (now - start) / duration);
+    const p = Math.max(0, Math.min(1, (now - start) / duration));
     const eased = 1 - Math.pow(1 - p, 3);
     el.textContent = String(Math.round(to * eased));
     if (p < 1) requestAnimationFrame(step);
