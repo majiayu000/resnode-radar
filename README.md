@@ -101,9 +101,12 @@ npm run monitor:validate
 
 ## Monitoring
 
-The GitHub Actions schedule requests a run of `.github/workflows/monitor.yml`
-every 30 minutes, but GitHub delays scheduled runs: between 2026-10-28 and
-2026-11-24 runs were 3.3 to 11.8 hours apart. The homepage uses `generatedAt`
+When the monitor workflow is enabled, its cron requests a run every 30
+minutes. The schedule does not guarantee an update: runs can be delayed and
+a disabled workflow does not run on a schedule. Check the [monitor run
+history](https://github.com/majiayu000/resnode-radar/actions/workflows/monitor.yml)
+and the snapshot generation time. Between 2026-10-28 and 2026-11-24, runs
+were 3.3 to 11.8 hours apart. The homepage uses `generatedAt`
 from the published `data/products.json` and marks the snapshot stale at 18 hours
 of age, so a normally delayed run does not trigger the warning. Reloading the
 page only reads the published snapshot.
