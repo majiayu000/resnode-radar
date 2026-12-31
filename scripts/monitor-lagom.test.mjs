@@ -728,3 +728,21 @@ test("same store slug in different groups preserves each plan", () => {
     assert.deepEqual(Object.fromEntries(rows.map((row) => [row.name, row.id])), expected);
   }
 });
+
+test("Lagom replacement titles preserve current rows and fallback IDs", () => {
+  const headings = [
+    "<h3><del>Retired Basic</del> <ins>Basic</ins></h3>",
+    "<s><h3>精选</h3></s><h3>Mini</h3>",
+    "<h3><s>Retired Pro</s></h3><h3>Pro</h3>",
+    "<h3><del>Retired Solo</del></h3>",
+    "<h3>Control</h3>",
+    "<p>Unlabelled</p>"
+  ];
+  const url = "https://fixture.invalid/catalog";
+  const html = headings.map((h) => '<div class="product">' + h + '<div class="price">$10 USD / Monthly</div></div>').join("");
+  const { products } = runMonitor(html, { id: "fixture", provider: "Fixture", url, finalUrl: url });
+  assert.deepEqual(products.map(({ name, id }) => [name, id]).sort(), [
+    ["Basic", "fixture-basic"], ["Control", "fixture-control"], ["Mini", "fixture-mini"],
+    ["Pro", "fixture-pro"], ["Unlabelled", "fixture-unlabelled"]
+  ]);
+});

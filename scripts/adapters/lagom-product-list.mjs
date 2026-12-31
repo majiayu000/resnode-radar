@@ -13,8 +13,10 @@ const stockPattern = /([+-]?[\d.][\d.,，]*)\s*可用|Sold Out|Out of Stock|缺�
 
 function firstText(card, selectors, cleanText) {
   for (const selector of selectors.split(",")) {
-    const value = cleanText(card.querySelector(selector.trim())?.text);
-    if (value) return value;
+    for (const node of card.querySelectorAll(selector.trim())) {
+      const value = cleanText(node.text);
+      if (value) return value;
+    }
   }
   return "";
 }
@@ -213,11 +215,14 @@ export function parseLagomProductList(source, fetchResult, fetchedAt, helpers) {
 
   const records = [];
   cards.forEach((card, index) => {
-    const lines = nodeLines(card, cleanText);
-    const heading = firstText(card, source.nameSelector ?? defaultNameSelector, cleanText) || lines[0] || "";
-    const name = nameWithoutStockCount(heading);
     const offerCard = currentOfferCard(card);
-    const offerLines = offerCard === card ? lines : nodeLines(offerCard, cleanText);
+    const offerLines = nodeLines(offerCard, cleanText);
+    const selectors = source.nameSelector ?? defaultNameSelector;
+    const liveHeading = firstText(offerCard, selectors, cleanText);
+    // Do not promote the price to a title when the only named heading was retired.
+    if (!liveHeading && offerCard !== card && firstText(card, selectors, cleanText)) return;
+    const heading = liveHeading || offerLines[0] || "";
+    const name = nameWithoutStockCount(heading);
     const offerText = cleanText(offerLines.join(" "));
     const price = extractPrice(offerCard, offerText, cleanText);
     if (!name || /购买建议|精选|ZoroCare/i.test(name)) return;
